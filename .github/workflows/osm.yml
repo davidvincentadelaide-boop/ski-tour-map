@@ -1,0 +1,30 @@
+# Builds the OpenStreetMap "Lifts & runs" data on GitHub's runner (which can reach Geofabrik),
+# then commits app/data/osm/*.geojson, app/data/areas.json and build/osm-report.md back to main.
+# Run it manually: Actions tab -> "Build OSM lifts & runs" -> Run workflow.
+name: Build OSM lifts & runs
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  osm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build dependencies
+        run: pip install numpy pillow scipy scikit-image shapely pyproj mapbox-vector-tile osmium
+      - name: Extract lifts & runs from the Geofabrik Chubu extract
+        run: python3 build/osm.py
+      - name: Bump the service-worker version so installed apps fetch the new data
+        run: sed -i "s/const VERSION = 'shell-[^']*';/const VERSION = 'shell-$(date -u +%Y%m%d%H%M%S)';/" app/sw.js
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add app/data/osm app/data/areas.json build/osm-report.md app/sw.js
+          git diff --cached --quiet && { echo "No changes"; exit 0; }
+          git commit -m "Update OSM lifts & runs (Geofabrik extract)"
+          git push
