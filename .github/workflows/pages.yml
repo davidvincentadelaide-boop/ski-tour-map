@@ -26,3 +26,5 @@ jobs:
           path: app
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          timeout: 1800000   # 30 min; GitHub's file sync has timed out at the 10 min default
