@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Put the Ski Map online: GitHub step by step</title>
+<style>
+  :root { --red: #e5232f; --gh-border: #d0d7de; --gh-muted: #59636e; --gh-blue: #0969da; --gh-green: #1f883d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: #1f2328; background: #f6f8fa; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 28px; margin: 8px 0 4px; }
+  .lede { color: var(--gh-muted); margin: 0 0 20px; }
+  .note { background: #fff8c5; border: 1px solid #d4a72c66; border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 24px; }
+  .part { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gh-muted); margin: 36px 0 6px; }
+  .step { background: #fff; border: 1px solid var(--gh-border); border-radius: 12px; padding: 18px 20px 20px; margin: 14px 0; }
+  .step h2 { font-size: 19px; margin: 0 0 6px; display: flex; gap: 10px; align-items: center; }
+  .num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--red); color: #fff; font-size: 16px; display: grid; place-items: center; }
+  .step p { margin: 6px 0; }
+  kbd, .ui { font: 600 14px/1 inherit; background: #eff2f5; border: 1px solid var(--gh-border); border-radius: 6px; padding: 2px 7px; white-space: nowrap; }
+  a { color: var(--gh-blue); }
+
+  /* ---- simplified GitHub screen drawings ---- */
+  .screen { position: relative; margin-top: 14px; border: 1px solid var(--gh-border); border-radius: 10px; overflow: hidden; background: #fff; font-size: 14px; }
+  .chrome { background: #e9ecef; padding: 7px 10px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--gh-muted); }
+  .chrome i { width: 10px; height: 10px; border-radius: 50%; background: #c4c9ce; display: inline-block; }
+  .chrome .url { margin-left: 8px; background: #fff; border-radius: 6px; padding: 3px 10px; flex: 1; }
+  .ghtop { background: #f6f8fa; border-bottom: 1px solid var(--gh-border); padding: 10px 16px 0; }
+  .repo { font-size: 16px; margin-bottom: 8px; }
+  .repo b { color: var(--gh-blue); font-weight: 600; }
+  .badge { font-size: 11px; border: 1px solid var(--gh-border); border-radius: 999px; padding: 1px 7px; color: var(--gh-muted); margin-left: 6px; }
+  .tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+  .tab { padding: 6px 10px 8px; color: #1f2328; border-bottom: 2px solid transparent; }
+  .tab.sel { border-bottom-color: #fd8c73; font-weight: 600; }
+  .body { display: flex; min-height: 150px; }
+  .side { width: 190px; flex: none; border-right: 1px solid var(--gh-border); padding: 10px 8px; color: #1f2328; }
+  .side div { padding: 5px 8px; border-radius: 6px; }
+  .side .sel { background: #eff2f5; font-weight: 600; box-shadow: inset 3px 0 0 var(--gh-blue); }
+  .side .grp { color: var(--gh-muted); font-size: 12px; font-weight: 600; margin-top: 6px; }
+  .content { flex: 1; padding: 14px 16px; min-width: 0; }
+  .content h3 { margin: 0 0 10px; font-size: 18px; font-weight: 600; }
+  .muted { color: var(--gh-muted); }
+  .faint { color: #b9c0c7; }
+  .btn { display: inline-block; border: 1px solid var(--gh-border); border-radius: 6px; padding: 5px 12px; background: #f6f8fa; font-weight: 600; }
+  .btn.green { background: var(--gh-green); color: #fff; border-color: #1a7f37; }
+  .btn.dangerbtn { color: #d1242f; }
+  .danger { border: 1px solid #ff818266; border-radius: 6px; }
+  .danger .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid #ff818244; }
+  .danger .row:first-child { border-top: 0; }
+  .menu { position: absolute; background: #fff; border: 1px solid var(--gh-border); border-radius: 8px; box-shadow: 0 8px 24px #8c959f40; padding: 4px; min-width: 190px; z-index: 2; }
+  .menu div { padding: 6px 10px; border-radius: 6px; }
+  .menu .dim { color: #b9c0c7; }
+  .modal { margin: 12px auto; max-width: 440px; border: 1px solid var(--gh-border); border-radius: 12px; box-shadow: 0 8px 24px #8c959f40; padding: 14px 16px; background: #fff; }
+  .modal h4 { margin: 0 0 8px; font-size: 16px; }
+  .select { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--gh-border); border-radius: 6px; padding: 5px 10px; background: #f6f8fa; font-weight: 600; }
+  .wf { display: flex; justify-content: space-between; align-items: center; background: #f6f8fa; border: 1px solid var(--gh-border); border-radius: 6px; padding: 10px 12px; gap: 10px; }
+  .run { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--gh-border); padding: 10px 0; }
+  .tick { color: var(--gh-green); font-weight: 700; }
+  .live { background: #dafbe1; border: 1px solid #4ac26b66; border-radius: 6px; padding: 10px 12px; }
+
+  /* ---- red pointers ---- */
+  .hl { outline: 3px solid var(--red); outline-offset: 3px; border-radius: 6px; position: relative; }
+  .pin { position: absolute; background: var(--red); color: #fff; font: 700 13px/1 inherit; padding: 6px 9px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 6px #0004; z-index: 3; }
+  .pin::after { content: ""; position: absolute; border: 7px solid transparent; }
+  .pin.down::after { left: 16px; bottom: -13px; border-top-color: var(--red); }
+  .pin.up::after { left: 16px; top: -13px; border-bottom-color: var(--red); }
+  .pin.left::after { left: -13px; top: 7px; border-right-color: var(--red); }
+  .pin.left[style*="right:"]::after { left: auto; right: -13px; border-right-color: transparent; border-left-color: var(--red); }
+
+  .check { background: #fff; border: 2px solid var(--gh-green); border-radius: 12px; padding: 16px 20px; margin-top: 28px; }
+  .check h2 { margin: 0 0 6px; font-size: 19px; }
+  .trouble li { margin: 6px 0; }
+  @media (max-width: 600px) { .side { width: 120px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Put the Ski Map online</h1>
+  <p class="lede">Three short jobs on GitHub, about 5 minutes in total. Free GitHub account, no paid plan needed.</p>
+
+  <div class="note">
+    <b>Use a computer if you can.</b> GitHub's phone site hides the Settings tab. On an iPhone, tap <kbd>aA</kbd> in Safari's address bar, then <kbd>Request Desktop Website</kbd>.<br>
+    The pictures below are <b>simplified drawings</b> of GitHub's screens, not real screenshots (I can't sign in as you). The button names match GitHub's wording, but colours and positions may differ slightly. The <span style="color:var(--red);font-weight:700">red</span> pointers show what to click.
+  </div>
+
+  <!-- ===================================================== PART 1 -->
+  <div class="part">Part 1 of 3 · Make the repository public</div>
+
+  <div class="step">
+    <h2><span class="num">1</span>Open your repository and sign in</h2>
+    <p>Open <a href="https://github.com/davidvincentadelaide-boop/ski-tour-map" target="_blank" rel="noopener">github.com/davidvincentadelaide-boop/ski-tour-map</a>. If GitHub shows "Page not found", you're not signed in: click <kbd>Sign in</kbd> at the top right, then open the link again.</p>
+    <p>You'll see the repository name with a small <span class="ui">Private</span> label, and a row of tabs under it. Click <span class="ui">⚙ Settings</span>, the <b>last tab on the right</b>.</p>
+    <div class="screen">
+      <div class="chrome"><i></i><i></i><i></i><span class="url">github.com/davidvincentadelaide-boop/ski-tour-map</span></div>
+      <div class="ghtop">
+        <div class="repo">davidvincentadelaide-boop / <b>ski-tour-map</b><span class="badge">Private</span></div>
+        <div class="tabs">
+          <span class="tab sel">&lt;&gt; Code</span><span class="tab">Issues</span><span class="tab">Pull requests</span><span class="tab">Actions</span><span class="tab">Projects</span><span class="tab">Security</span><span class="tab">Insights</span>
+          <span class="tab hl" style="margin-left:6px">⚙ Settings
+            <span class="pin up" style="left:-4px;top:44px">1. Click Settings</span></span>
+        </div>
+      </div>
+      <div class="content" style="padding-top:44px"><span class="faint">README.md · app · build · resorts.json …</span></div>
+    </div>
+    <p class="muted" style="font-size:14px">Can't see Settings? Make the browser window wider, or click the <span class="ui">···</span> at the end of the tab row: on narrow screens GitHub tucks the last tabs in there.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="num">2</span>Scroll to the bottom: "Danger Zone"</h2>
+    <p>Settings opens on <span class="ui">General</span>. Scroll <b>all the way down</b> to the red-bordered box called <b>Danger Zone</b>. On the row <b>Change repository visibility</b>, click <span class="ui">Change visibility</span>, then <span class="ui">Change to public</span>.</p>
+    <div class="screen">
+      <div class="body">
+        <div class="side"><div class="sel">General</div><div class="grp">Access</div><div>Collaborators</div><div class="grp">Code and automation</div><div>Branches</div><div>Actions</div><div>Environments</div><div>Pages</div></div>
+        <div class="content" style="padding-bottom:70px">
+          <div class="muted" style="margin-bottom:8px">⋮ (scroll down past Features, Pull Requests, Archives…)</div>
+          <h3>Danger Zone</h3>
+          <div class="danger">
+            <div class="row"><div><b>Change repository visibility</b><br><span class="muted">This repository is currently private.</span></div>
+              <span class="btn dangerbtn hl" style="position:relative">Change visibility ▾
+                <span class="pin left" style="left:auto;right:calc(100% + 14px);top:2px">2a. Click</span></span></div>
+            <div class="row faint"><div><b>Disable branch protection rules</b></div><span class="btn faint">Disable</span></div>
+            <div class="row faint"><div><b>Transfer ownership</b></div><span class="btn faint">Transfer</span></div>
+            <div class="row faint"><div><b>Archive this repository</b></div><span class="btn faint">Archive</span></div>
+            <div class="row faint"><div><b>Delete this repository</b></div><span class="btn faint">Delete</span></div>
+          </div>
+          <div class="menu" style="right:24px;top:236px">
+            <div class="hl" style="position:relative">Change to public<span class="pin up" style="left:0;top:76px">2b. Then this</span></div>
+            <div class="dim">Change to internal</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="muted" style="font-size:14px">Don't touch the other Danger Zone buttons (Transfer, Archive, Delete).</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="num">3</span>Confirm (a few clicks)</h2>
+    <p>A box pops up. Click through its buttons in order. The wording is close to this:</p>
+    <ol>
+      <li><span class="ui">I want to make this repository public</span></li>
+      <li><span class="ui">I have read and understand these effects</span></li>
+      <li><span class="ui">Make this repository public</span></li>
+    </ol>
+    <p>GitHub may then ask for your password, or a code from your authenticator app or email. That's normal.</p>
+    <div class="screen" style="background:#f6f8fa">
+      <div class="modal">
+        <h4>Change repository visibility</h4>
+        <p class="muted" style="margin:0 0 10px">Warning: this is a potentially destructive action. Anyone on the internet will be able to see this repository…</p>
+        <span class="btn dangerbtn hl" style="position:relative">I want to make this repository public
+          <span class="pin up" style="left:0;top:42px">3. Click, then the next button, then the next</span></span>
+        <div style="height:46px"></div>
+      </div>
+    </div>
+    <p>Done when the label next to the repository name says <span class="ui">Public</span>.</p>
+  </div>
+
+  <!-- ===================================================== PART 2 -->
+  <div class="part">Part 2 of 3 · Turn on GitHub Pages</div>
+
+  <div class="step">
+    <h2><span class="num">4</span>Settings → Pages → Source: GitHub Actions</h2>
+    <p>Still in <span class="ui">⚙ Settings</span>, click <span class="ui">Pages</span> in the left-hand menu, under <b>Code and automation</b>. Under <b>Build and deployment</b>, open the <b>Source</b> dropdown and choose <span class="ui">GitHub Actions</span>. There's no Save button: it applies straight away.</p>
+    <div class="screen">
+      <div class="body">
+        <div class="side"><div>General</div><div class="grp">Access</div><div>Collaborators</div><div class="grp">Code and automation</div><div>Branches</div><div>Actions</div><div>Environments</div>
+          <div class="sel hl" style="position:relative">Pages<span class="pin left" style="left:96px;top:-2px">4a</span></div></div>
+        <div class="content" style="padding-bottom:110px;position:relative">
+          <h3>GitHub Pages</h3>
+          <b>Build and deployment</b>
+          <p class="muted" style="margin:8px 0 4px">Source</p>
+          <span class="select">Deploy from a branch ▾</span>
+          <div class="menu" style="left:16px;top:142px">
+            <div class="dim">Deploy from a branch</div>
+            <div class="hl" style="position:relative">GitHub Actions<span class="pin left" style="left:150px;top:-2px">4b. Choose this</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== PART 3 -->
+  <div class="part">Part 3 of 3 · Publish the site</div>
+
+  <div class="step">
+    <h2><span class="num">5</span>Actions → Deploy to GitHub Pages → Run workflow</h2>
+    <p>Click the <span class="ui">Actions</span> tab at the top (the same tab row as Settings). In the left list, click <b>Deploy to GitHub Pages</b>. A blue-grey bar says <i>"This workflow has a workflow_dispatch event trigger."</i> On its right, click <span class="ui">Run workflow ▾</span>, then the green <span class="ui" style="background:var(--gh-green);color:#fff;border-color:#1a7f37">Run workflow</span> button in the small box that opens.</p>
+    <div class="screen">
+      <div class="ghtop"><div class="tabs"><span class="tab">&lt;&gt; Code</span><span class="tab">Issues</span><span class="tab">Pull requests</span><span class="tab sel hl">Actions</span><span class="tab">Projects</span><span class="tab">Security</span><span class="tab">Insights</span><span class="tab">⚙ Settings</span></div></div>
+      <div class="body">
+        <div class="side"><div class="grp">Actions</div><div>All workflows</div>
+          <div class="sel hl" style="position:relative">Deploy to GitHub Pages<span class="pin left" style="left:calc(100% + 12px);top:6px">5a</span></div></div>
+        <div class="content" style="padding-bottom:120px;position:relative">
+          <h3>Deploy to GitHub Pages</h3>
+          <div class="wf"><span class="muted">This workflow has a <code>workflow_dispatch</code> event trigger.</span>
+            <span class="btn hl" style="position:relative">Run workflow ▾<span class="pin down" style="right:-6px;left:auto;top:-46px">5b</span></span></div>
+          <div class="menu" style="right:16px;top:110px;padding:10px">
+            <div class="muted" style="padding:0 0 6px">Use workflow from<br><span class="select" style="font-size:12px">Branch: main ▾</span></div>
+            <span class="btn green hl" style="position:relative">Run workflow<span class="pin left" style="left:126px;top:2px">5c</span></span>
+          </div>
+          <div class="run faint" style="margin-top:8px">✕ Deploy to GitHub Pages · main (the first try failed before Pages was on: that's expected)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h2><span class="num">6</span>Wait for the green tick (about 1 minute)</h2>
+    <p>A new run appears at the top of the list with a yellow spinning dot. Refresh the page after a minute. When it shows a <span class="tick">✓</span> green tick, the site is live.</p>
+    <div class="screen"><div class="content">
+      <div class="run"><span class="tick">✓</span><b>Deploy to GitHub Pages</b><span class="muted">· main · 52s</span></div>
+      <div class="run faint">✕ Deploy to GitHub Pages · main</div>
+    </div></div>
+    <p>Back in <span class="ui">Settings</span> → <span class="ui">Pages</span>, you'll also see a green box:</p>
+    <div class="screen"><div class="content"><div class="live">Your site is live at <b>https://davidvincentadelaide-boop.github.io/ski-tour-map/</b> <span class="btn" style="margin-left:6px">Visit site</span></div></div></div>
+  </div>
+
+  <div class="check">
+    <h2>✓ Your app's address</h2>
+    <p style="font-size:18px"><a href="https://davidvincentadelaide-boop.github.io/ski-tour-map/" target="_blank" rel="noopener"><b>https://davidvincentadelaide-boop.github.io/ski-tour-map/</b></a></p>
+    <p>Open it on your iPhone in <b>Safari</b> → Share → <b>Add to Home Screen</b>. The README in the repository has the full iPhone set-up and the airplane-mode test.</p>
+    <p class="muted">Tell me when you get the green tick and I'll check the live site loads correctly.</p>
+  </div>
+
+  <div class="step trouble">
+    <h2>If something looks different</h2>
+    <ul>
+      <li><b>No Settings tab:</b> you're not signed in as the owner, or the window is narrow (try <span class="ui">···</span> at the end of the tab row).</li>
+      <li><b>"Change visibility" is greyed out:</b> reload the page. If it stays grey, send me a screenshot.</li>
+      <li><b>Pages says "upgrade" or "available for public repositories":</b> Part 1 didn't finish. Check the label says <span class="ui">Public</span>.</li>
+      <li><b>No "Run workflow" button:</b> make sure you clicked <b>Deploy to GitHub Pages</b> in the left list, not "All workflows".</li>
+      <li><b>Red ✕ on the new run:</b> click it, take a screenshot of the red step, and send it to me.</li>
+      <li><b>404 on the site link right after the tick:</b> wait 2 minutes and reload. GitHub takes a moment the first time.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
