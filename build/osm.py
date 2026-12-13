@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""OpenStreetMap lifts & runs, fetched once at build time from the Overpass API.
+"""OpenStreetMap lifts & runs, extracted once at build time.
 
-For each download area in app/data/areas.json: one Overpass query for aerialway ways and
-piste:type=downhill ways/relations inside the area's bounding box, clipped to the area outline,
+Source: a Geofabrik regional extract (default: Chubu, Japan), downloaded once to build/cache/ and
+read with pyosmium. (The Overpass API path is kept as --overpass; overpass-api.de refused
+connections from the original build environment.)
+
+For each download area in app/data/areas.json: aerialway ways and piste:type=downhill
+ways/relations inside the area's bounding box, clipped to the area outline,
 written to app/data/osm/<area>.geojson and added to that area's offline bundle (manifest 'files').
 Also counts lifts and runs per resort and flags thin coverage. Writes build/osm-report.md.
 
 Data (c) OpenStreetMap contributors, available under the Open Database License (ODbL 1.0).
-Overpass usage guideline (dev.overpass-api.de): about 10,000 requests/day and < 1 GB/day; this
-script sends one request per area (5 in total) with a pause between them and caches the replies.
-
-Usage: python3 build/osm.py [--refresh]
+Usage: python3 build/osm.py [--refresh] [--overpass]
 """
 import json, os, sys, time, urllib.parse, urllib.request
 from shapely.geometry import shape, LineString, Polygon, MultiLineString, box, mapping
@@ -21,6 +22,7 @@ CACHE = os.path.join(ROOT, "build", "cache", "overpass")
 OUT = os.path.join(ROOT, "app", "data", "osm")
 ENDPOINT = "https://overpass-api.de/api/interpreter"
 UA = {"User-Agent": "ski-tour-map-build/1.0 (personal offline map; one query per area)"}
+GEOFABRIK = "https://download.geofabrik.de/asia/japan/chubu-latest.osm.pbf"
 LICENCE = "Data (c) OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright"
 
 DIFF = {"novice": "easy", "easy": "easy", "intermediate": "intermediate",
@@ -54,6 +56,51 @@ out tags geom;"""
         except Exception as ex:  # 429/504 = Overpass load shedding: back off
             last = ex; time.sleep(20 * (attempt + 1))
     raise RuntimeError(f"Overpass failed for {area['id']}: {last}")
+
+
+def geofabrik_elements(bboxes, refresh=False):
+    """Overpass-style elements (ways/relations with geometry) for all bboxes, from the Geofabrik extract."""
+    import osmium
+    os.makedirs(CACHE, exist_ok=True)
+    pbf = os.path.join(os.path.dirname(CACHE), "chubu-latest.osm.pbf")
+    if refresh or not os.path.exists(pbf):
+        print("Downloading", GEOFABRIK, flush=True)
+        tmp = pbf + ".part"
+        with urllib.request.urlopen(urllib.request.Request(GEOFABRIK, headers=UA), timeout=600) as r, open(tmp, "wb") as f:
+            while True:
+                b = r.read(1 << 20)
+                if not b: break
+                f.write(b)
+        os.replace(tmp, pbf)
+    inside = lambda lon, lat: any(w <= lon <= e and s <= lat <= n for w, s, e, n in bboxes)
+
+    class Rels(osmium.SimpleHandler):
+        def __init__(self): super().__init__(); self.rels = []; self.member_ways = set()
+        def relation(self, r):
+            if r.tags.get("piste:type") != "downhill": return
+            ws = [m.ref for m in r.members if m.type == "w"]
+            self.rels.append({"type": "relation", "id": r.id, "tags": dict(r.tags), "ways": ws})
+            self.member_ways.update(ws)
+
+    class Ways(osmium.SimpleHandler):
+        def __init__(self, need): super().__init__(); self.need = need; self.out = []; self.geom = {}
+        def way(self, w):
+            tagged = "aerialway" in w.tags or w.tags.get("piste:type") == "downhill"
+            if not tagged and w.id not in self.need: return
+            try: g = [{"lon": n.location.lon, "lat": n.location.lat} for n in w.nodes]
+            except osmium.InvalidLocationError: return
+            if not any(inside(p["lon"], p["lat"]) for p in g): return
+            if w.id in self.need: self.geom[w.id] = g
+            if tagged: self.out.append({"type": "way", "id": w.id, "tags": dict(w.tags), "geometry": g})
+
+    rh = Rels(); rh.apply_file(pbf)
+    wh = Ways(rh.member_ways); wh.apply_file(pbf, locations=True, idx="flex_mem")
+    els = list(wh.out)
+    for r in rh.rels:
+        mem = [{"type": "way", "geometry": wh.geom[i]} for i in r["ways"] if i in wh.geom]
+        if mem: els.append({"type": "relation", "id": r["id"], "tags": r["tags"], "members": mem})
+    stamp = time.strftime("%Y-%m-%d", time.gmtime(os.path.getmtime(pbf)))
+    return els, stamp
 
 
 def name_of(t):
@@ -111,20 +158,26 @@ def resort_stats(r, feats, gsi_lines):
             "gsi_lift_lines": gsi_n, "thin": bool(reasons), "thin_reasons": reasons}
 
 
-def main(refresh=False):
+def main(refresh=False, use_overpass=False):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from build import lifts_in_bbox
     cfg = {r["id"]: r for r in json.load(open(os.path.join(ROOT, "resorts.json")))["resorts"]}
     mpath = os.path.join(ROOT, "app", "data", "areas.json")
     man = json.load(open(mpath))
     os.makedirs(OUT, exist_ok=True)
+    if not use_overpass:
+        allels, stamp = geofabrik_elements([a["bbox"] for a in man["areas"]], refresh)
+        source = f"Geofabrik extract {GEOFABRIK} (file date {stamp})"
+    else:
+        source = "Overpass API " + ENDPOINT
+    print("OSM source:", source, flush=True)
     rows = ["| Resort | Area | OSM lifts | OSM runs | Easy / Int. / Adv. / Unknown | Named runs | GSI lift lines | Coverage |",
             "|---|---|---:|---:|---|---:|---:|---|"]
     for a in man["areas"]:
         outline = shape(a["outline"])
-        js = overpass(a, refresh)
+        js = overpass(a, refresh) if use_overpass else {"elements": allels}
         feats = features(js, outline)
-        fc = {"type": "FeatureCollection", "license": LICENCE, "features": feats}
+        fc = {"type": "FeatureCollection", "license": LICENCE, "source": source, "features": feats}
         fn = f"data/osm/{a['id']}.geojson"
         json.dump(fc, open(os.path.join(ROOT, "app", fn), "w"), separators=(",", ":"))
         size = os.path.getsize(os.path.join(ROOT, "app", fn))
@@ -139,9 +192,9 @@ def main(refresh=False):
             rows.append(f"| {r['name']} | {a['name']} | {st['lifts']} | {st['runs']} | {b['easy']} / {b['intermediate']} / {b['advanced']} / {b['unknown']} | "
                         f"{st['named_runs']} | {st['gsi_lift_lines']} | {'THIN: ' + '; '.join(st['thin_reasons']) if st['thin'] else 'ok'} |")
     json.dump(man, open(mpath, "w"), separators=(",", ":"))
-    open(os.path.join(ROOT, "build", "osm-report.md"), "w").write("\n".join(rows) + "\n")
+    open(os.path.join(ROOT, "build", "osm-report.md"), "w").write(f"Source: {source}\n\n" + "\n".join(rows) + "\n")
     print("\n".join(rows))
 
 
 if __name__ == "__main__":
-    main(refresh="--refresh" in sys.argv)
+    main(refresh="--refresh" in sys.argv, use_overpass="--overpass" in sys.argv)
