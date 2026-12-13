@@ -22,7 +22,7 @@ from shapely.geometry import LineString, MultiLineString, MultiPoint, Point, Pol
 from shapely.ops import unary_union, transform
 from shapely import simplify as shp_simplify
 from skimage.measure import find_contours
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, distance_transform_edt
 from shapely.strtree import STRtree
 from pyproj import Transformer
 
@@ -191,7 +191,14 @@ def build_dem(poly, z=DEM_Z, pad=1):
 
 def contours_from_dem(dem, origin, z=DEM_Z, sigma=1.2):
     tx0, ty0 = origin
-    filled = np.where(np.isnan(dem), np.nanmin(dem), dem)
+    # Fill no-data with the NEAREST real elevation (not a constant), so smoothing can't create a fake
+    # cliff along the data edge (which drew as bundles of straight contour lines).
+    nan = np.isnan(dem)
+    if nan.any():
+        idx = distance_transform_edt(nan, return_distances=False, return_indices=True)
+        filled = dem[tuple(idx)]
+    else:
+        filled = dem
     sm = gaussian_filter(filled, sigma)
     sm[np.isnan(dem)] = np.nan
     valid = ~np.isnan(sm)
@@ -214,7 +221,11 @@ def mercator(lon, lat):
     return lon * 20037508.342789244 / 180, math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) * 6378137
 
 def write_contour_tiles(feats, areas_poly, done):
-    mfeats = [(lev, transform(_merc_arr, ls)) for lev, ls in feats]
+    clip = transform(_merc_arr, areas_poly)   # contours end at the download-area outline
+    mfeats = []
+    for lev, ls in feats:
+        g = transform(_merc_arr, ls).intersection(clip)
+        if not g.is_empty: mfeats.append((lev, g))
     per_zoom = {}
     for z in range(CONTOUR_MINZ, CONTOUR_MAXZ + 1):
         tiles = tiles_for_polygon(areas_poly, z)
@@ -359,6 +370,14 @@ def main():
         a["bytes_est"]["contours"] = sum(s for *_, s in ctiles)
         a["count_total"] = sum(a["counts"].values())
         a["bytes_total_est"] = sum(a["bytes_est"].values())
+        if args.no_osm and aid in prev:   # keep the OSM lifts & runs already built (e.g. by the GitHub workflow)
+            p_ = prev[aid]
+            if p_.get("files"): a["files"] = p_["files"]
+            if "osm" in p_.get("counts", {}): a["counts"]["osm"] = p_["counts"]["osm"]; a["bytes_est"]["osm"] = p_["bytes_est"].get("osm", 0)
+            po = {r["id"]: r.get("osm") for r in p_.get("resorts", [])}
+            for r in a["resorts"]:
+                if po.get(r["id"]): r["osm"] = po[r["id"]]
+            a["count_total"] = sum(a["counts"].values()); a["bytes_total_est"] = sum(a["bytes_est"].values())
         if aid in contour_tiles_by_area: a.update(contour_tiles_by_area[aid])
         elif aid in prev and "dem_source_share" in prev[aid]: a["dem_source_share"] = prev[aid]["dem_source_share"]
         out_areas.append(a)
