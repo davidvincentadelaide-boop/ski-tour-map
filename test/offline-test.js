@@ -1,0 +1,106 @@
+// End-to-end offline test in headless Chromium (Playwright).
+// 1. Serves app/ locally, downloads one area through the app's own storage panel (real GSI tiles).
+// 2. Stops the server AND switches the browser offline, reloads, and checks every layer at the
+//    worked-example point, that contours render at the closest zoom, that the GPS dot moves,
+//    and that the storage panel reports the area as fully stored.
+// Usage: node test/offline-test.js [areaId] [outDir]
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+
+const AREA = process.argv[2] || 'hakuba-central';
+const OUT = process.argv[3] || path.join(__dirname, 'out');
+const PORT = 8765;
+const EX = { lat: 36.697341, lon: 137.806002 }; // worked example drop-in, below Happo One Grat Quad
+fs.mkdirSync(OUT, { recursive: true });
+
+let server;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function serve() {
+  return spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: path.join(__dirname, '..', 'app'), stdio: 'ignore' });
+}
+
+(async () => {
+  server = serve(); await sleep(1000);
+  // Proxy via a Chromium flag (Playwright's proxy option would also force localhost through the proxy).
+  const args = process.env.HTTPS_PROXY ? ['--proxy-server=' + process.env.HTTPS_PROXY] : [];
+  const browser = await chromium.launch({ args });
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+    geolocation: { latitude: EX.lat, longitude: EX.lon, accuracy: 6 }, permissions: ['geolocation'],
+  });
+  const page = await ctx.newPage();
+  const log = [];
+  page.on('console', m => { if (m.type() === 'error') log.push(m.text()); });
+  await page.goto(`http://127.0.0.1:${PORT}/`);
+  await page.waitForFunction(() => window.__map && window.__map.loaded());
+  await page.screenshot({ path: path.join(OUT, '00-first-screen.png') });
+  await page.click('#intro-ok');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+
+  // ---- download the area via the UI
+  await page.click('#btn-storage');
+  await page.waitForSelector(`.area[data-id="${AREA}"]`);
+  const t0 = Date.now();
+  await page.click(`.area[data-id="${AREA}"] [data-act=go]`);
+  let last = '';
+  for (;;) {
+    await sleep(5000);
+    const s = await page.textContent(`.area[data-id="${AREA}"] .state`);
+    if (s !== last) { console.log(new Date().toISOString().slice(11, 19), s); last = s; }
+    if (/Fully stored/.test(s)) break;
+    if (/MISSING/.test(s) && !(await page.isVisible('#st-stop'))) { console.log('Download ended with missing tiles, retrying'); await page.click(`.area[data-id="${AREA}"] [data-act=go]`); }
+    if (Date.now() - t0 > 90 * 60e3) throw new Error('download timeout');
+  }
+  console.log(`download took ${((Date.now() - t0) / 60e3).toFixed(1)} min`);
+  const usage = await page.evaluate(async () => (await navigator.storage.estimate()).usage);
+  console.log('storage usage', (usage / 1e6).toFixed(1), 'MB');
+  await page.click('[data-close=storage]');
+
+  // ---- go fully offline: stop the web server and cut the browser's network
+  server.kill(); await sleep(500);
+  await ctx.setOffline(true);
+  const failed = [];
+  page.on('response', r => { const u = r.url(); if ((u.includes('cyberjapandata') || u.includes('/data/contours/')) && r.status() >= 500) failed.push(r.status() + ' ' + u); });
+  page.on('requestfailed', r => { const u = r.url(); if (u.includes('cyberjapandata') || u.includes('/data/contours/')) failed.push('FAILED ' + u); });
+  await page.reload();
+  await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
+  await page.click('#intro-ok');
+  const results = {};
+  for (const mode of ['satellite', 'terrain', 'blend']) {
+    await page.click(`#layerseg [data-layer=${mode}]`);
+    for (const z of [13, 16, 18, 20]) {
+      failed.length = 0;
+      await page.evaluate(({ lon, lat, z }) => window.__map.jumpTo({ center: [lon, lat], zoom: z }), { ...EX, z });
+      await page.waitForFunction(() => window.__map.loaded() && window.__map.areTilesLoaded(), null, { timeout: 30000 }).catch(() => {});
+      await sleep(800);
+      const r = await page.evaluate(() => {
+        const m = window.__map;
+        const c = m.queryRenderedFeatures({ layers: ['contour-minor', 'contour-index'] });
+        const labels = m.queryRenderedFeatures({ layers: ['contour-label'] });
+        return { contourFeatures: c.length, labels: labels.length, eles: [...new Set(c.map(f => f.properties.ele))].sort((a, b) => a - b) };
+      });
+      results[`${mode}@z${z}`] = { ...r, failedTiles: failed.length };
+      await page.screenshot({ path: path.join(OUT, `${mode}-z${z}.png`) });
+    }
+  }
+  // ---- GPS movement while offline
+  const before = await page.textContent('#ro-pos');
+  await ctx.setGeolocation({ latitude: EX.lat - 0.004, longitude: EX.lon + 0.006, accuracy: 9 });
+  await sleep(2500);
+  const after = await page.textContent('#ro-pos');
+  const alt = await page.textContent('#ro-map');
+  const markerMoved = before !== after;
+  await page.click('#btn-centre'); await sleep(1500);
+  await page.screenshot({ path: path.join(OUT, 'gps-moved.png') });
+  // ---- storage panel offline
+  await page.click('#btn-storage');
+  await page.click('#st-verify'); await sleep(4000);
+  const state = await page.textContent(`.area[data-id="${AREA}"] .state`);
+  await page.screenshot({ path: path.join(OUT, 'storage-panel.png') });
+  const summary = { area: AREA, results, gps: { before, after, markerMoved, mapElevation: alt }, storageState: state, consoleErrors: log.slice(0, 20) };
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(summary, null, 2));
+  console.log(JSON.stringify(summary, null, 2));
+  await browser.close();
+})().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => { try { server.kill(); } catch (e) {} });

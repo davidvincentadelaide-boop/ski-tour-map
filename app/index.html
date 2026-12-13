@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ski Map">
+<meta name="theme-color" content="#111111">
+<title>Ski Tour Map</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<!-- top bar -->
+<div id="topbar">
+  <select id="resort" aria-label="Resort"></select>
+  <div id="layerseg" role="tablist">
+    <button data-layer="satellite">Satellite</button>
+    <button data-layer="terrain">Terrain</button>
+    <button data-layer="blend" class="on">Blend</button>
+  </div>
+  <button id="btn-osm" class="chip" title="Lifts and runs from OpenStreetMap">Lifts &amp; runs</button>
+  <div id="blendrow"><label for="opacity">Contours</label><input id="opacity" type="range" min="0" max="100" value="50"><span id="opacityval">50%</span></div>
+  <div id="warnbar" hidden></div>
+</div>
+
+<!-- right buttons -->
+<div id="rightbtns">
+  <button id="btn-centre" title="Centre on me" aria-label="Centre on me">◎</button>
+  <button id="btn-compass" title="Compass heading" aria-label="Enable compass">N</button>
+  <button id="btn-lines" title="Lines" aria-label="Lines">✎</button>
+  <button id="btn-storage" title="Offline storage" aria-label="Offline storage">⬇<span id="storage-badge" hidden>!</span></button>
+</div>
+
+<!-- GPS readout -->
+<div id="readout">
+  <div id="ro-pos">GPS: waiting…</div>
+  <div id="ro-alt"></div>
+  <div id="ro-map"></div>
+</div>
+
+<!-- drawing toolbar -->
+<div id="drawbar" hidden>
+  <span id="draw-info">Tap the map to add points</span>
+  <button id="draw-undo">Undo</button>
+  <button id="draw-finish">Save</button>
+  <button id="draw-cancel">Cancel</button>
+</div>
+
+<!-- first screen: disclaimer -->
+<div id="intro" class="modal">
+  <div class="card">
+    <h1>Ski Tour Map</h1>
+    <p class="warn"><strong>This is a map, not a safety tool.</strong> It shows no avalanche ratings, snowpack, hazard or route advice, and nothing on it means a slope is safe.</p>
+    <ul>
+      <li>Contour lines are computer-generated from GSI elevation data and can be wrong.</li>
+      <li>GPS position can be off by tens of metres. Check the ± value.</li>
+      <li><strong>GPS stops when the screen locks</strong> or you switch apps. This app can't track in your pocket.</li>
+      <li>Download your areas on wifi before you go (⬇ button), then test in airplane mode.</li>
+    </ul>
+    <button id="intro-ok" class="primary">I understand, start GPS</button>
+  </div>
+</div>
+
+<!-- storage panel -->
+<div id="storage" class="modal" hidden>
+  <div class="card wide">
+    <div class="cardhead"><h2>Offline storage</h2><button class="close" data-close="storage">✕</button></div>
+    <p id="st-persist"></p>
+    <p id="st-usage"></p>
+    <p class="hint">Download on wifi with the app open and the screen on. GSI serves the tiles. Leave the app in front until each area says <em>Fully stored</em>.</p>
+    <div id="st-areas"></div>
+    <div class="row"><button id="st-download" class="primary">Download selected</button><button id="st-verify">Check all</button><button id="st-stop" hidden>Stop</button></div>
+    <p id="st-status"></p>
+  </div>
+</div>
+
+<!-- lines panel -->
+<div id="lines" class="modal" hidden>
+  <div class="card wide">
+    <div class="cardhead"><h2>Lines</h2><button class="close" data-close="lines">✕</button></div>
+    <div class="row">
+      <button id="ln-draw" class="primary">Draw a line</button>
+      <label class="filebtn">Import GPX<input id="ln-file" type="file" multiple></label>
+    </div>
+    <div id="ln-list"></div>
+    <p class="hint">Lines are saved on this phone and show on every layer, offline.</p>
+  </div>
+</div>
+
+<div id="attrib">
+  <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル (GSI)</a>
+  · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  · <a href="#" id="attrib-more">sources</a> · Not a safety tool
+</div>
+<div id="sources" class="modal" hidden>
+  <div class="card wide">
+    <div class="cardhead"><h2>Map sources</h2><button class="close" data-close="sources">✕</button></div>
+    <ul class="small">
+      <li>Aerial photo: 地理院タイル 写真 (全国最新写真（シームレス）), Geospatial Information Authority of Japan. <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">出典: 国土地理院</a>. Low zooms: Landsat8画像（GSI,TSIC,GEO Grid/AIST）, Landsat8画像（courtesy of the U.S. Geological Survey）, 海底地形（GEBCO）.</li>
+      <li>Terrain: 地理院タイル 陰影起伏図 and 色別標高図 (GSI). 海域部は海上保安庁海洋情報部の資料を使用して作成.</li>
+      <li>Contours: 地理院タイル（標高タイル（基盤地図情報数値標高モデル））を加工して作成. Made from GSI DEM5A/5B/5C/DEM10B by this app's build script, not by GSI.</li>
+      <li>Lift extents used to size the download areas: 地理院地図Vector (GSI).</li>
+      <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted once at build time through the Overpass API. Run colours: green easy, red intermediate, black advanced/expert/freeride, grey dashed = no difficulty in OSM. Run colours are OSM's tagged difficulty, not a judgement of conditions.</li>
+      <li>Map engine: MapLibre GL JS (BSD-3). Label font: Noto Sans (SIL OFL).</li>
+    </ul>
+    <p class="small">This is a map, not a safety tool. No avalanche, snowpack or route information.</p>
+  </div>
+</div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

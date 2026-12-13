@@ -1,0 +1,211 @@
+# Ski Tour Map: Hakuba & Myoko (offline)
+
+An installable web app for following ski-touring lines on an iPhone with **no mobile data**.
+Aerial photos, shaded terrain and **vector contour lines (10 m, bold 50 m index lines with
+elevation labels)** stay sharp at every zoom. It also has a live GPS dot, GPX import and line
+drawing. Install it from Safari to the Home Screen. No App Store and no Mac needed.
+
+> **This is a map, not a safety tool.** It shows no avalanche ratings, snowpack, hazard or route
+> advice, and nothing on it means a slope is safe. The app says this on its first screen.
+
+## What's in the repo
+
+| Path | What it is |
+|---|---|
+| `resorts.json` | The resort list. **Adding a resort = adding one entry.** |
+| `build/build.py` | Build script: area outlines, contour vector tiles, per-area download manifests, size report |
+| `build/osm.py` | OpenStreetMap lifts & runs extract (called by `build.py`, or run on its own) |
+| `build/report.md`, `build/osm-report.md` | Generated tile counts, sizes and lift/run coverage |
+| `app/` | The web app (static files, which is what gets hosted) |
+| `app/data/contours/` | Generated contour vector tiles (z12 to z15, drawn as vectors to z20) |
+| `app/data/areas.json` | Generated download manifest (tile lists per area and layer) |
+| `test/offline-test.js` | Headless-browser test: download, go offline, check every layer, GPS and storage |
+| `.github/workflows/pages.yml` | Publishes `app/` to GitHub Pages on every push |
+
+## Map layers
+
+| Layer | Source | Max zoom stored | Drawn to |
+|---|---|---|---|
+| **Satellite** | GSI `seamlessphoto` aerial photo | 18 (source max) | 20 (overzoomed) |
+| **Terrain** | GSI `hillshademap` (to 16) + `relief` colour elevation (to 15) + contours | 16 / 15 (source max) | 20 |
+| **Blend** | Satellite + contours, contour opacity slider (default 50%) | 18 | 20 |
+| Contours | Built here from GSI DEM5A (5 m laser), with DEM5B, DEM5C and DEM10B filling any gaps | vector z15 | 20, always sharp |
+| Lifts & runs (toggle, on any layer) | OpenStreetMap via the Overpass API, extracted at build time | vector | 20 |
+| Altitude readout | GPS altitude, plus map elevation from the stored GSI DEM tile under the GPS dot | n/a | n/a |
+
+**Why there is no "standard map" layer:** GSI's standard map (`std`) is a *basic survey result*
+under Japan's Survey Act. GSI exempts it from an application only when apps load it live, and
+offline storage isn't clearly covered (terms quoted below). Hillshade, relief, aerial photos and
+elevation tiles are in GSI's attribution-only category, so the app uses those.
+
+## Data sources and their terms (quoted)
+
+### GSI tiles (地理院タイル): aerial photo, hillshade, relief, elevation (DEM), vector tiles
+Source list and terms: <https://maps.gsi.go.jp/development/ichiran.html>
+
+The tiles this app stores are in category **2. 基本測量成果以外で出典の記載のみで利用可能なもの**
+("other than basic survey results, usable with attribution only"). Seamless photo
+(写真 / seamlessphoto), 色別標高図 (relief), 陰影起伏図 (hillshademap) and 標高タイル (DEM) are all
+listed under it:
+
+> 「基本測量成果以外で出典の記載のみで利用可能なものは、出典を記載いただくことで、申請なくご利用いただけます。出典は「国土地理院」または「地理院タイル」等と記載してください。」
+> ("Items other than basic survey results that are usable with attribution only may be used without an application, by stating the source. State the source as 'GSI' (国土地理院), 'GSI Tiles' (地理院タイル) or similar.")
+
+For comparison, the standard map is in category **1. 基本測量成果**:
+
+> 「基本測量成果となっているタイルを利用する際には、測量法に基づく申請が必要な場合があります。」 … 「地理院タイルをウェブサイトやソフトウェア、アプリケーション上でリアルタイムに読み込んで利用する場合、地理院タイルは出典の明示のみで申請不要でご利用いただけます。」
+> ("Using tiles that are basic survey results may require an application under the Survey Act." … "When GSI tiles are loaded in real time on a website, software or application, they may be used without an application, with attribution only.")
+
+GSI Content Terms of Use (国土地理院コンテンツ利用規約, revised 20 Nov 2025),
+<https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html>:
+
+> 「本サイトのコンテンツには特段の記載が無い限り 公共データ利用規約（第1.0 版） （PDL1.0）が適用されています。」
+> ("Unless otherwise stated, the Public Data License (version 1.0) (PDL1.0) applies to this site's content.")
+
+and, because the contours are processed data:
+
+> 「コンテンツを編集・加工等して利用する場合は、上記出典とは別に、編集・加工等を行ったことを記載してください。」 (example given) 「地理院タイル （標高タイル（基盤地図情報数値標高モデル））を加工して作成」
+> ("When you edit or process content, state that you did so, separately from the source credit." Example given: "Made by processing GSI Tiles (elevation tiles, Fundamental Geospatial Data DEM)".)
+
+The app shows both credits.
+
+**Bulk download / rate limits.** GSI publishes **no numeric rate limit**. Its terms for 地理院地図
+(<https://maps.gsi.go.jp/help/termsofuse.html>) say:
+
+> 「本サービスの正常な運用を妨げ、またはその恐れが生じる程度の負荷をサーバに与える通信に対して、予告なくアクセスの遮断を行う場合があります。」
+> ("Access may be blocked without notice for traffic that puts enough load on the servers to disrupt, or risk disrupting, normal operation of the service.")
+
+So the build script fetches one tile at a time with a pause and caches everything. The phone
+downloads with only 4 parallel requests, and only the tiles inside your chosen areas.
+
+Additional source credits required by GSI's tile list and shown in the app:
+- Low-zoom photo (z9 to z13): 「Landsat8画像（GSI,TSIC,GEO Grid/AIST）, Landsat8画像（courtesy of the U.S. Geological Survey）, 海底地形（GEBCO）」
+- Relief: 「海域部は海上保安庁海洋情報部の資料を使用して作成」
+
+### OpenStreetMap (lifts & runs)
+<https://www.openstreetmap.org/copyright>:
+
+> "OpenStreetMap is open data, licensed under the Open Data Commons Open Database License (ODbL) by the OpenStreetMap Foundation (OSMF). In summary: You are free to copy, distribute, transmit and adapt our data, as long as you credit OpenStreetMap and its contributors. If you alter or build upon our data, you may distribute the result only under the same license."
+
+> "Where you use OpenStreetMap data, you are required to do the following two things: Provide credit to OpenStreetMap by displaying our attribution notice. Make clear that the data is available under the Open Database License."
+
+The app shows "© OpenStreetMap contributors" (linked to the copyright page) on the map at all
+times, and names the ODbL with a link in the sources panel. The extracted files
+`app/data/osm/*.geojson` are OSM data and remain under the **ODbL 1.0**.
+
+Overpass API usage guideline, <https://dev.overpass-api.de/overpass-doc/en/preface/commons.html>:
+
+> "As a broad guideline to stay within safety margins, users are expected to send a maximum of about 10000 requests per day and keep their download volume below about 1 GB per day."
+
+The build sends one query per download area (5 in total) and caches the replies.
+
+### Not used
+Google Maps, Apple Maps and OpenSnowMap tiles are not used anywhere.
+
+## Sizes
+
+See `build/report.md` (generated) for tile counts and estimated MB per area and in total, and
+`build/osm-report.md` for lift and run counts per resort. Sizes are estimated by sampling about
+12 tiles per zoom level per layer. The storage panel shows the real downloaded size.
+
+| Area | Resorts | Files | Est. MB | Photo z10-18 | Hillshade z10-16 | Relief z10-15 | Contours z12-15 | DEM | OSM lifts & runs |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Tsugaike, Norikura & Cortina | Hakuba Cortina, Hakuba Norikura, Tsugaike | 4,195 | 99 | 3,641 / 60 MB | 289 / 19 MB | 96 / 10 MB | 91 / 2 MB | 78 / 8 MB | 0 kB |
+| Happo One, Hakuba 47 & Goryu | Happo One, Hakuba 47, Goryu | 4,782 | 114 | 4,167 / 72 MB | 323 / 21 MB | 104 / 10 MB | 100 / 3 MB | 88 / 8 MB | 0 kB |
+| Madarao & Tangram | Madarao, Tangram | 1,978 | 43 | 1,693 / 26 MB | 144 / 6 MB | 51 / 5 MB | 49 / 1 MB | 41 / 4 MB | 0 kB |
+| Myoko Kogen: Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen | Seki Onsen, Akakura Kanko, Ikenotaira, Suginohara | 5,116 | 120 | 4,459 / 79 MB | 345 / 21 MB | 114 / 9 MB | 106 / 2 MB | 92 / 9 MB | 0 kB |
+| Lotte Arai | Lotte Arai | 2,378 | 57 | 2,040 / 36 MB | 171 / 8 MB | 61 / 6 MB | 57 / 2 MB | 49 / 5 MB | 0 kB |
+| **Total** | | **18,449** | **432** | | | | | | |
+
+Measured in the headless test: downloading **Happo One, 47 & Goryu** took 9.2 minutes and used **116 MB**
+of real storage (estimate 114 MB). All five areas need about **432 MB** (estimate).
+
+Elevation source used for the contours (share of DEM pixels): Hakuba areas 99.9% DEM5A (5 m laser)
+and 0.1% DEM10B. Myoko areas 98.4% DEM5A and 1.6% DEM10B (10 m), where the 5 m data has gaps.
+
+
+## Hosting (free, HTTPS)
+
+The app is static files in `app/`. Service workers and GPS need HTTPS. Two free options, and
+neither needs a Mac:
+
+### A. GitHub Pages (recommended; workflow included)
+1. Create a **public** GitHub repository (GitHub Pages is free for public repos) and push this repo to its `main` branch.
+2. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. The included workflow (`.github/workflows/pages.yml`) publishes `app/` on every push. Open the **Actions** tab and wait for the green tick.
+4. Your URL is `https://<your-user>.github.io/<repo-name>/`.
+
+Only the app and the contour tiles (a few MB) are hosted. The large aerial and terrain tiles go
+straight from GSI to your phone, so the site stays far below GitHub Pages' 1 GB limit.
+
+### B. Cloudflare Pages (alternative)
+Cloudflare dashboard → **Workers & Pages → Create → Pages → Upload assets**, then drag in the
+`app` folder. You get a `https://<name>.pages.dev/` URL.
+
+## Install on iPhone (Home Screen)
+
+Do this **at home or the hotel on wifi**, before you head into the mountains.
+
+1. Open the site URL in **Safari** (not Chrome, and not an in-app browser).
+2. Tap **Share** (square with an up arrow) → **Add to Home Screen** → **Add**.
+3. Open **Ski Map** from the Home Screen (not from Safari: a Home Screen app keeps its own storage).
+4. Read the first screen and tap **I understand, start GPS**. Allow **location** ("While Using the App"). When asked about motion and orientation, allow it too: that turns on the compass heading cone.
+5. In iPhone **Settings → Privacy & Security → Location Services → Safari Websites** (or the Ski Map app entry), make sure **Precise Location** is on.
+6. Tap **⬇** (storage). Tick the areas you want, tap **Download selected**, and keep the app open with the screen on (the app asks iOS to keep the screen awake while downloading). Wait until every ticked area shows **Fully stored ✓**. If any shows **MISSING**, tap **Download / resume** again.
+7. **Test before you go:** turn on **Airplane Mode** (wifi off too), force-quit the app, reopen it, and check that Satellite, Terrain, Blend and Lifts & runs all draw at your resort. Then walk outside: the blue dot should move.
+
+To update after a rebuild, open the app on wifi: the new version loads on the next launch. Stored
+tiles are kept.
+
+## Using it
+
+- **Resort switcher** (top left) jumps to any of the 13 resorts.
+- **Satellite / Terrain / Blend** switch the base. In Blend, the slider sets contour opacity (default 50%).
+- **Lifts & runs** overlays OSM lifts (thin dark lines, named) and runs coloured by OSM difficulty: green easy, red intermediate, black advanced/expert/freeride, grey dashed when OSM has no difficulty. It works on every layer.
+- **◎** centres on you and follows until you pan. **N** turns on the compass heading.
+- The readout shows position, **± accuracy in metres** (amber above 30 m), GPS altitude, and the **map elevation** under the dot from the stored GSI DEM.
+- **✎ Lines:** *Import GPX* (tracks, routes, or waypoints in order) or *Draw a line* (tap points, Undo, Save). Lines are saved on the phone, work offline, and show on every layer.
+- A **red bar** at the top warns if any downloaded or ticked area has missing tiles.
+
+## Rebuilding / adding a resort
+
+```sh
+pip install numpy pillow scipy scikit-image shapely pyproj mapbox-vector-tile
+python3 build/build.py            # everything (downloads are cached in build/cache/)
+python3 build/build.py --areas hakuba-central   # rebuild contours for one region only
+python3 build/osm.py --refresh    # refetch OpenStreetMap lifts & runs
+```
+
+To add a resort, add one entry to `resorts.json`:
+
+```json
+{"id": "iwatake", "name": "Iwatake", "region": "Hakuba", "area": "iwatake", "area_name": "Iwatake",
+ "center": [36.7241, 137.8479], "lift_bbox": [36.712, 137.835, 36.738, 137.870]}
+```
+
+`lift_bbox` is `[south, west, north, east]`. The build picks up GSI's lift lines inside it, adds
+any `extra_points` (summits, drop-ins) and `exit_roads` (polylines), and buffers the result by
+1 km (`buffer_m`). Give the same `area` as an existing entry to merge adjoining resorts into one
+download.
+
+## Testing
+
+`node test/offline-test.js hakuba-central` serves the app locally and downloads the area through
+the app's own storage panel. It then **stops the web server and switches the browser offline**,
+reloads, checks every layer at the worked-example point from zoom 13 to 20, moves the GPS, and
+reads the storage panel. Screenshots and `results.json` go to `test/out/`.
+
+## Known limits
+
+- **GPS stops when the screen locks or the app goes to the background.** iPhone web apps can't track in your pocket, so the app records no track. Keep the screen on while you navigate (the app requests a screen wake lock during downloads; support in Home Screen apps varies by iOS version [?]).
+- **This is a map, not a safety tool.** No avalanche, snowpack, hazard or route information, and contours can be wrong, especially on cliffs, cornices and steep gullies, where a 5 m elevation model smooths the terrain.
+- **Contours** are computed from a 5 m DEM (10 m where the 5 m data has gaps) and lightly smoothed. Small features under about 10 to 15 m aren't shown. Snow depth isn't modelled: the DEM is the summer ground surface.
+- **Imagery** is GSI's latest seamless aerial photo, mostly snow-free and from mixed survey years, with visible seams between source photos. Beyond zoom 18 the photo is enlarged (blurry); contours stay sharp to zoom 20.
+- **Terrain layer** detail stops at zoom 16 (hillshade) and 15 (relief), which are GSI's own maximums. Beyond that it's enlarged, with sharp contours on top.
+- **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`). The compass may be magnetic, not true; magnetic declination here is about 8° W [?].
+- **GPS altitude** from the phone is less reliable than the *map elevation* line, which reads the stored DEM under the GPS dot. Both are shown.
+- **Storage.** iOS can evict website data that isn't used for a while. A Home Screen web app gets more protection, and the app asks for persistent storage, but iOS decides [?]. Open the storage panel the night before a tour: anything missing shows in red.
+- **Downloads** happen only while the app is open in front, on wifi. There's no background download on iOS.
+- **Area outlines** come from GSI lift lines plus a 1 km buffer. Exit roads and touring summits were added from GSI place labels (see `resorts.json`), are approximate, and won't cover every possible line. Check that your planned line is inside the dashed cyan outline.
+- **Not verified on a real iPhone by me.** Testing ran in headless Chromium with the network cut and GPS simulated. Real-device checks (Safari install, airplane mode, real GPS, iOS storage behaviour) are the steps in *Install on iPhone* above.
+

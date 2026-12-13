@@ -1,0 +1,558 @@
+/* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
+'use strict';
+
+const BASE = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
+const GSI = 'https://cyberjapandata.gsi.go.jp/xyz';
+const TILE_CACHE = 'tiles-v1';
+const DL_CONCURRENCY = 4;            // polite to GSI: few parallel requests
+const LS = window.localStorage;
+
+let MANIFEST = null;
+let map;
+let mode = LS.getItem('mode') || 'blend';
+let contourOpacity = +(LS.getItem('opacity') ?? 50);
+
+/* ------------------------------------------------------------ IndexedDB (lines + area records) */
+const idb = (() => {
+  let dbp;
+  function open() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('skimap', 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore('lines', { keyPath: 'id' });
+        r.result.createObjectStore('areas', { keyPath: 'id' });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  async function tx(store, fn, rw = 'readonly') {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction(store, rw); const s = t.objectStore(store);
+      const out = fn(s); t.oncomplete = () => res(out instanceof IDBRequest ? out.result : out); t.onerror = () => rej(t.error);
+    });
+  }
+  return {
+    all: (store) => tx(store, s => s.getAll()),
+    get: (store, id) => tx(store, s => s.get(id)),
+    put: (store, v) => tx(store, s => s.put(v), 'readwrite'),
+    del: (store, id) => tx(store, s => s.delete(id), 'readwrite'),
+  };
+})();
+
+/* ------------------------------------------------------------ map style */
+const RUN_COLOR = ['match', ['get', 'difficulty'], 'easy', '#1e9e3a', 'intermediate', '#d32f2f', 'advanced', '#000000', '#777777'];
+const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-lift-casing', 'osm-lift', 'osm-run-label', 'osm-lift-label'];
+let showOsm = LS.getItem('osm') !== '0';
+function contourColor() { return mode === 'terrain' ? '#7a3d0a' : '#ff8a1c'; }
+function buildStyle() {
+  return {
+    version: 8,
+    glyphs: BASE + 'fonts/{fontstack}/{range}.pbf',
+    sources: {
+      photo: { type: 'raster', tiles: [GSI + '/seamlessphoto/{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: 2, maxzoom: 18 },
+      hillshade: { type: 'raster', tiles: [GSI + '/hillshademap/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 2, maxzoom: 16 },
+      relief: { type: 'raster', tiles: [GSI + '/relief/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 5, maxzoom: 15 },
+      contours: { type: 'vector', tiles: [BASE + 'data/contours/{z}/{x}/{y}.pbf'], minzoom: 12, maxzoom: 15 },
+      areas: { type: 'geojson', data: BASE + 'data/resorts.geojson' },
+      osm: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      lines: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      draft: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      acc: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#f3f1ea' } },
+      { id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 0 } },
+      { id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-fade-duration': 0 } },
+      { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.45, 'raster-fade-duration': 0 } },
+      { id: 'area-outline', type: 'line', source: 'areas', paint: { 'line-color': '#00e5ff', 'line-width': 1.5, 'line-dasharray': [3, 3], 'line-opacity': 0.8 } },
+      { id: 'contour-minor', type: 'line', source: 'contours', 'source-layer': 'contour', filter: ['==', ['get', 'idx'], 0],
+        paint: { 'line-color': '#ff8a1c', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 15, 0.8, 18, 1.3, 20, 1.6] } },
+      { id: 'contour-index', type: 'line', source: 'contours', 'source-layer': 'contour', filter: ['==', ['get', 'idx'], 1],
+        paint: { 'line-color': '#ff8a1c', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.0, 15, 1.8, 18, 2.6, 20, 3.2] } },
+      { id: 'contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contour',
+        filter: ['any', ['==', ['get', 'idx'], 1], ['>=', ['zoom'], 17]],
+        layout: { 'symbol-placement': 'line', 'text-field': ['to-string', ['get', 'ele']], 'text-font': ['Noto Sans Regular'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 18, 13, 20, 15], 'symbol-spacing': 260,
+          'text-max-angle': 35, 'text-keep-upright': true, 'text-padding': 2 },
+        paint: { 'text-color': '#5a2a00', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
+      // ---- OpenStreetMap lifts & runs (toggle)
+      { id: 'osm-run-area', type: 'fill', source: 'osm', filter: ['==', ['get', 'kind'], 'run_area'],
+        paint: { 'fill-color': RUN_COLOR, 'fill-opacity': 0.12 } },
+      { id: 'osm-run-casing', type: 'line', source: 'osm', filter: ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 16, 4, 20, 6] } },
+      { id: 'osm-run', type: 'line', source: 'osm', filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['!=', ['get', 'difficulty'], 'unknown']],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': RUN_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 16, 2.2, 20, 3.5] } },
+      { id: 'osm-run-unknown', type: 'line', source: 'osm', filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['==', ['get', 'difficulty'], 'unknown']],
+        paint: { 'line-color': '#777777', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 16, 2.2, 20, 3.5], 'line-dasharray': [2, 2] } },
+      { id: 'osm-lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
+        paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 18, 3.5] } },
+      { id: 'osm-lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
+        paint: { 'line-color': '#1b1b1b', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 18, 1.6] } },
+      { id: 'osm-run-label', type: 'symbol', source: 'osm', minzoom: 14, filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['!=', ['get', 'name'], '']],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 18, 14, 20, 16], 'symbol-spacing': 300, 'text-max-angle': 40, 'text-keep-upright': true },
+        paint: { 'text-color': RUN_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
+      { id: 'osm-lift-label', type: 'symbol', source: 'osm', minzoom: 13, filter: ['all', ['==', ['get', 'kind'], 'lift'], ['!=', ['get', 'name'], '']],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 18, 14, 20, 16], 'symbol-spacing': 400, 'text-max-angle': 30, 'text-keep-upright': true, 'text-offset': [0, -0.8] },
+        paint: { 'text-color': '#111111', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
+      { id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.15 } },
+      { id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': '#1a73e8', 'line-width': 1.2, 'line-opacity': 0.7 } },
+      { id: 'lines-casing', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6.5 } },
+      { id: 'lines', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['coalesce', ['get', 'color'], '#e6007e'], 'line-width': 3.5 } },
+      { id: 'draft-line', type: 'line', source: 'draft', paint: { 'line-color': '#e6007e', 'line-width': 3, 'line-dasharray': [2, 1] } },
+      { id: 'draft-pts', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': '#e6007e', 'circle-stroke-width': 2 } },
+    ],
+  };
+}
+
+function applyMode() {
+  const sat = mode !== 'terrain';
+  const showContours = mode !== 'satellite';
+  map.setLayoutProperty('photo', 'visibility', sat ? 'visible' : 'none');
+  map.setLayoutProperty('hillshade', 'visibility', sat ? 'none' : 'visible');
+  map.setLayoutProperty('relief', 'visibility', sat ? 'none' : 'visible');
+  for (const id of ['contour-minor', 'contour-index', 'contour-label']) map.setLayoutProperty(id, 'visibility', showContours ? 'visible' : 'none');
+  for (const id of OSM_LAYERS) map.setLayoutProperty(id, 'visibility', showOsm ? 'visible' : 'none');
+  document.getElementById('btn-osm').classList.toggle('on', showOsm);
+  LS.setItem('osm', showOsm ? '1' : '0');
+  const op = mode === 'blend' ? contourOpacity / 100 : 1;
+  map.setPaintProperty('contour-minor', 'line-color', contourColor());
+  map.setPaintProperty('contour-index', 'line-color', contourColor());
+  map.setPaintProperty('contour-minor', 'line-opacity', op * (mode === 'terrain' ? 0.75 : 1));
+  map.setPaintProperty('contour-index', 'line-opacity', op);
+  map.setPaintProperty('contour-label', 'text-opacity', op);
+  document.querySelectorAll('#layerseg button').forEach(b => b.classList.toggle('on', b.dataset.layer === mode));
+  document.getElementById('blendrow').style.display = mode === 'blend' ? 'flex' : 'none';
+  LS.setItem('mode', mode);
+}
+
+/* ------------------------------------------------------------ tile lists */
+function areaUrls(area) {
+  const urls = [];
+  for (const [name, L] of Object.entries(area.layers)) {
+    const tpl = name === 'contours' ? BASE + L.url : L.url;
+    for (const [z, y, x0, x1] of L.runs) for (let x = x0; x <= x1; x++) urls.push(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+  }
+  for (const f of area.files || []) urls.push(BASE + f);
+  return urls;
+}
+const fmtMB = b => (b / 1e6 >= 100 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
+
+/* ------------------------------------------------------------ storage panel / downloader */
+let dlAbort = null;
+const areaState = {};   // id -> {total, present, missing, bytes, checked, downloading, done}
+
+async function storedRecord(id) { return (await idb.get('areas', id)) || { id, selected: false, bytes: 0, downloaded: false }; }
+
+async function checkArea(area, keySet) {
+  const urls = areaUrls(area);
+  let present = 0; const missing = [];
+  for (const u of urls) (keySet.has(u) ? present++ : missing.push(u));
+  const rec = await storedRecord(area.id);
+  const rec0 = await storedRecord(area.id);
+  areaState[area.id] = { ...(areaState[area.id] || {}), total: urls.length, present, missing: missing.length, checked: Date.now(), wanted: !!(rec0.downloaded || rec0.selected) };
+  rec.lastCheck = { present, total: urls.length, at: Date.now() }; await idb.put('areas', rec);
+  return { present, total: urls.length, missing };
+}
+
+async function cacheKeySet() {
+  const c = await caches.open(TILE_CACHE);
+  const keys = await c.keys();
+  return new Set(keys.map(r => r.url));
+}
+
+async function checkAll() {
+  setStatus('Checking stored tiles…');
+  const ks = await cacheKeySet();
+  for (const a of MANIFEST.areas) await checkArea(a, ks);
+  setStatus('');
+  await renderStorage(); updateWarnings();
+}
+
+async function downloadAreas(ids) {
+  if (dlAbort) return;
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+  dlAbort = { stop: false };
+  document.getElementById('st-stop').hidden = false;
+  document.getElementById('st-download').disabled = true;
+  let wake = null; try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  const cache = await caches.open(TILE_CACHE);
+  try {
+    for (const id of ids) {
+      const area = MANIFEST.areas.find(a => a.id === id);
+      const ks = await cacheKeySet();
+      const { missing, total, present } = await checkArea(area, ks);
+      const rec = await storedRecord(id);
+      const st = areaState[id]; st.downloading = true; st.present = present; st.total = total;
+      let failed = 0, i = 0;
+      const worker = async () => {
+        while (i < missing.length && !dlAbort.stop) {
+          const u = missing[i++];
+          let ok = false;
+          for (let attempt = 0; attempt < 3 && !ok && !dlAbort.stop; attempt++) {
+            try {
+              const r = await fetch(u, { mode: 'cors', cache: 'no-store' });
+              if (r.ok) {
+                const blob = await r.blob();
+                await cache.put(u, new Response(blob, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } }));
+                rec.bytes += blob.size; ok = true;
+              } else if (r.status === 404) {
+                // The source has no tile here (e.g. outside DEM5A coverage). Store an empty marker so it counts as stored.
+                await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); ok = true;
+              } else { await sleep(800 * (attempt + 1)); }
+            } catch (e) { await sleep(800 * (attempt + 1)); }
+          }
+          if (ok) st.present++; else failed++;
+          if ((st.present & 31) === 0) { updateAreaRow(area); }
+        }
+      };
+      await Promise.all(Array.from({ length: DL_CONCURRENCY }, worker));
+      st.downloading = false;
+      rec.downloaded = true; await idb.put('areas', rec);
+      loadOsm();
+      const ks2 = await cacheKeySet(); await checkArea(area, ks2);
+      if (dlAbort.stop) break;
+      if (failed) setStatus(`${area.name}: ${failed} tiles failed. Tap Download again to retry.`);
+    }
+  } finally {
+    try { wake && wake.release(); } catch (e) {}
+    dlAbort = null;
+    document.getElementById('st-stop').hidden = true;
+    document.getElementById('st-download').disabled = false;
+    await renderStorage(); updateWarnings();
+  }
+}
+
+async function deleteArea(id) {
+  const area = MANIFEST.areas.find(a => a.id === id);
+  if (!confirm(`Delete stored tiles for ${area.name}?`)) return;
+  const keep = new Set();
+  for (const a of MANIFEST.areas) {
+    if (a.id === id) continue;
+    const r = await storedRecord(a.id);
+    if (r.downloaded) areaUrls(a).forEach(u => keep.add(u));
+  }
+  const cache = await caches.open(TILE_CACHE);
+  setStatus('Deleting…');
+  for (const u of areaUrls(area)) if (!keep.has(u)) await cache.delete(u);
+  const rec = await storedRecord(id); rec.downloaded = false; rec.bytes = 0; await idb.put('areas', rec);
+  await checkAll();
+}
+
+function setStatus(t) { document.getElementById('st-status').textContent = t; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function stateText(a) {
+  const st = areaState[a.id];
+  if (!st || st.total === undefined) return ['…', 'none'];
+  if (st.downloading) return [`Downloading ${st.present.toLocaleString()} / ${st.total.toLocaleString()}`, 'none'];
+  if (st.present === st.total) return ['Fully stored ✓', 'ok'];
+  if (st.present === 0 || !st.wanted) return ['Not downloaded', 'none'];
+  return [`MISSING ${(st.total - st.present).toLocaleString()} of ${st.total.toLocaleString()} tiles`, 'bad'];
+}
+
+function updateAreaRow(a) {
+  const el = document.querySelector(`.area[data-id="${a.id}"]`); if (!el) return;
+  const st = areaState[a.id] || {};
+  const [t, cls] = stateText(a);
+  const s = el.querySelector('.state'); s.textContent = t; s.className = 'state ' + cls;
+  const p = el.querySelector('progress'); p.max = st.total || 1; p.value = st.present || 0;
+}
+
+async function renderStorage() {
+  const box = document.getElementById('st-areas');
+  box.innerHTML = '';
+  for (const a of MANIFEST.areas) {
+    const rec = await storedRecord(a.id);
+    const div = document.createElement('div'); div.className = 'area'; div.dataset.id = a.id;
+    div.innerHTML = `
+      <div class="top"><input type="checkbox" id="sel-${a.id}" ${rec.selected ? 'checked' : ''}><label for="sel-${a.id}">${a.name}</label></div>
+      <div class="meta">${a.resorts.map(r => r.name).join(', ')}<br>
+        ${a.count_total.toLocaleString()} tiles · about ${fmtMB(a.bytes_total_est)}${rec.bytes ? ` · downloaded ${fmtMB(rec.bytes)}` : ''}<br>
+        <span class="state">…</span></div>
+      <progress value="0" max="1"></progress>
+      <div class="btns"><button data-act="go">Download / resume</button><button data-act="del">Delete</button><button data-act="zoom">Show</button></div>`;
+    div.querySelector('input').onchange = async (e) => { const r = await storedRecord(a.id); r.selected = e.target.checked; await idb.put('areas', r);
+      if (areaState[a.id]) areaState[a.id].wanted = !!(r.downloaded || r.selected); updateAreaRow(a); updateWarnings(); };
+    div.querySelector('[data-act=go]').onclick = () => downloadAreas([a.id]);
+    div.querySelector('[data-act=del]').onclick = () => deleteArea(a.id);
+    div.querySelector('[data-act=zoom]').onclick = () => { hide('storage'); map.fitBounds([[a.bbox[0], a.bbox[1]], [a.bbox[2], a.bbox[3]]], { padding: 30 }); };
+    box.appendChild(div);
+    updateAreaRow(a);
+  }
+  // persistence + usage
+  let persisted = false;
+  try { persisted = await navigator.storage?.persisted?.(); } catch (e) {}
+  document.getElementById('st-persist').innerHTML = persisted
+    ? 'Persistent storage: <b>granted</b>. The browser should not evict these tiles.'
+    : 'Persistent storage: <b>not granted yet</b>. It is requested when you download. Add the app to the Home Screen so iOS keeps its data.';
+  try {
+    const e = await navigator.storage.estimate();
+    document.getElementById('st-usage').textContent = `This app is using ${fmtMB(e.usage || 0)}${e.quota ? ` of about ${fmtMB(e.quota)} allowed` : ''}.`;
+  } catch (e) {}
+}
+
+async function updateWarnings() {
+  // Warn on the main screen if any area the user downloaded or selected is incomplete.
+  const bad = [];
+  for (const a of MANIFEST.areas) {
+    const rec = await storedRecord(a.id); const st = areaState[a.id];
+    if ((rec.downloaded || rec.selected) && st && st.total !== undefined && st.present < st.total && !st.downloading) bad.push(`${a.name}: ${(st.total - st.present).toLocaleString()} tiles missing`);
+  }
+  const w = document.getElementById('warnbar');
+  w.hidden = bad.length === 0; w.textContent = bad.length ? '⚠ Offline map incomplete. ' + bad.join('; ') : '';
+  document.getElementById('storage-badge').hidden = bad.length === 0;
+}
+
+/* ------------------------------------------------------------ OSM lifts & runs */
+async function loadOsm() {
+  const feats = [];
+  for (const a of MANIFEST.areas) for (const f of a.files || []) {
+    if (!f.startsWith('data/osm/')) continue;
+    try { const r = await fetch(BASE + f); if (r.ok) feats.push(...(await r.json()).features); } catch (e) {}
+  }
+  map.getSource('osm')?.setData({ type: 'FeatureCollection', features: feats });
+}
+
+/* ------------------------------------------------------------ GPS */
+let me = null, meMarker = null, follow = false, compassHeading = null, lastFixAt = 0;
+function circlePoly(lon, lat, r) {
+  const pts = []; const R = 6378137;
+  for (let i = 0; i <= 64; i++) {
+    const t = i / 64 * 2 * Math.PI;
+    const dLat = (r * Math.cos(t)) / R, dLon = (r * Math.sin(t)) / (R * Math.cos(lat * Math.PI / 180));
+    pts.push([lon + dLon * 180 / Math.PI, lat + dLat * 180 / Math.PI]);
+  }
+  return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] }, properties: {} };
+}
+function makeMarker() {
+  const el = document.createElement('div'); el.className = 'me';
+  el.innerHTML = `<svg class="cone" viewBox="0 0 60 60"><defs><linearGradient id="cg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1a73e8" stop-opacity=".7"/><stop offset="1" stop-color="#1a73e8" stop-opacity="0"/></linearGradient></defs><path d="M30 51 L12 6 A40 40 0 0 1 48 6 Z" fill="url(#cg)"/></svg><div class="dot"></div>`;
+  return new maplibregl.Marker({ element: el, rotationAlignment: 'map' });
+}
+function onPos(p) {
+  const c = p.coords; lastFixAt = Date.now();
+  me = { lon: c.longitude, lat: c.latitude, acc: c.accuracy, alt: c.altitude, altAcc: c.altitudeAccuracy, heading: c.heading, speed: c.speed };
+  if (!meMarker) meMarker = makeMarker().setLngLat([me.lon, me.lat]).addTo(map);
+  meMarker.setLngLat([me.lon, me.lat]);
+  meMarker.getElement().classList.remove('stale');
+  map.getSource('acc')?.setData({ type: 'FeatureCollection', features: [circlePoly(me.lon, me.lat, c.accuracy)] });
+  updateHeading();
+  if (follow) map.easeTo({ center: [me.lon, me.lat], duration: 300 });
+  renderReadout(); lookupDem(me.lon, me.lat);
+}
+function onPosErr(e) {
+  document.getElementById('ro-pos').innerHTML = `<span class="bad">GPS: ${e.code === 1 ? 'permission denied. Allow Location for this app in Settings.' : e.message || 'no fix'}</span>`;
+}
+function updateHeading() {
+  if (!meMarker) return;
+  // Course over ground when moving; otherwise compass (if enabled).
+  let h = null;
+  if (me && me.heading != null && !isNaN(me.heading) && (me.speed || 0) > 0.7) h = me.heading;
+  else if (compassHeading != null) h = compassHeading;
+  const cone = meMarker.getElement().querySelector('.cone');
+  if (h == null) { cone.style.display = 'none'; return; }
+  cone.style.display = 'block'; cone.style.transform = `rotate(${h}deg)`;
+}
+function renderReadout() {
+  if (!me) return;
+  const age = Math.round((Date.now() - lastFixAt) / 1000);
+  const accCls = me.acc > 30 ? 'bad' : '';
+  document.getElementById('ro-pos').innerHTML = `${me.lat.toFixed(5)}, ${me.lon.toFixed(5)} <span class="${accCls}">±${Math.round(me.acc)} m</span>${age > 10 ? ` <span class="bad">(${age}s old)</span>` : ''}`;
+  document.getElementById('ro-alt').textContent = me.alt != null ? `GPS altitude ${Math.round(me.alt).toLocaleString()} m${me.altAcc ? ` ±${Math.round(me.altAcc)}` : ''}` : 'GPS altitude: n/a';
+}
+setInterval(() => { if (me) { renderReadout(); if (Date.now() - lastFixAt > 30000 && meMarker) meMarker.getElement().classList.add('stale'); } }, 2000);
+
+function startGps() {
+  if (!('geolocation' in navigator)) { onPosErr({ message: 'not supported' }); return; }
+  navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 });
+}
+async function enableCompass() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return;
+    }
+    window.addEventListener('deviceorientation', (e) => {
+      // iOS: webkitCompassHeading (degrees clockwise from north). Others: alpha only if absolute.
+      if (e.webkitCompassHeading != null) compassHeading = e.webkitCompassHeading;
+      else if (e.absolute && e.alpha != null) compassHeading = 360 - e.alpha;
+      updateHeading();
+    }, true);
+    document.getElementById('btn-compass').classList.add('on');
+  } catch (e) {}
+}
+
+/* DEM elevation at the GPS position, from the cached GSI elevation tiles (works offline once downloaded). */
+const demCache = new Map();
+async function demTile(name, z, x, y) {
+  const key = `${name}/${z}/${x}/${y}`;
+  if (demCache.has(key)) return demCache.get(key);
+  let data = null;
+  try {
+    const r = await fetch(`${GSI}/${name}/${z}/${x}/${y}.png`);
+    if (r.ok && r.headers.get('x-empty') !== '1') {
+      const bmp = await createImageBitmap(await r.blob());
+      const cv = new OffscreenCanvas(256, 256); const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0);
+      data = cx.getImageData(0, 0, 256, 256).data;
+    }
+  } catch (e) {}
+  if (demCache.size > 40) demCache.delete(demCache.keys().next().value);
+  demCache.set(key, data); return data;
+}
+function demAt(data, px, py) {
+  const i = (py * 256 + px) * 4; const v = data[i] * 65536 + data[i + 1] * 256 + data[i + 2];
+  if (v === 8388608) return null; return (v < 8388608 ? v : v - 16777216) * 0.01;
+}
+async function lookupDem(lon, lat) {
+  for (const [name, z, label] of [['dem5a_png', 15, 'DEM5A 5 m'], ['dem_png', 14, 'DEM10B 10 m']]) {
+    const n = 2 ** z; const fx = (lon + 180) / 360 * n; const fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+    const x = Math.floor(fx), y = Math.floor(fy);
+    const d = await demTile(name, z, x, y); if (!d) continue;
+    const h = demAt(d, Math.min(255, Math.floor((fx - x) * 256)), Math.min(255, Math.floor((fy - y) * 256)));
+    if (h == null) continue;
+    document.getElementById('ro-map').textContent = `Map elevation ${Math.round(h).toLocaleString()} m (${label}, at GPS point)`;
+    return;
+  }
+  document.getElementById('ro-map').textContent = 'Map elevation: not stored here';
+}
+
+/* ------------------------------------------------------------ lines: GPX import + drawing */
+let lines = [];
+async function loadLines() { lines = await idb.all('lines'); refreshLines(); }
+function refreshLines() {
+  map.getSource('lines')?.setData({ type: 'FeatureCollection', features: lines.filter(l => !l.hidden).map(l => ({ type: 'Feature', properties: { name: l.name, color: l.color }, geometry: { type: 'LineString', coordinates: l.coords } })) });
+  const box = document.getElementById('ln-list'); box.innerHTML = lines.length ? '' : '<p class="hint">No lines yet.</p>';
+  for (const l of lines) {
+    const d = document.createElement('div'); d.className = 'line-item';
+    d.innerHTML = `<span class="nm"></span><button data-a="show">${l.hidden ? 'Show' : 'Hide'}</button><button data-a="zoom">Zoom</button><button data-a="del">Delete</button>`;
+    d.querySelector('.nm').textContent = `${l.name} (${(lengthM(l.coords) / 1000).toFixed(2)} km)`;
+    d.querySelector('[data-a=show]').onclick = async () => { l.hidden = !l.hidden; await idb.put('lines', l); refreshLines(); };
+    d.querySelector('[data-a=zoom]').onclick = () => { hide('lines'); fitCoords(l.coords); };
+    d.querySelector('[data-a=del]').onclick = async () => { if (confirm(`Delete ${l.name}?`)) { await idb.del('lines', l.id); lines = lines.filter(x => x !== l); refreshLines(); } };
+    box.appendChild(d);
+  }
+}
+function lengthM(cs) {
+  let s = 0; for (let i = 1; i < cs.length; i++) { const [a, b] = [cs[i - 1], cs[i]]; const k = Math.PI / 180;
+    const dLat = (b[1] - a[1]) * k, dLon = (b[0] - a[0]) * k; const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * k) * Math.cos(b[1] * k) * Math.sin(dLon / 2) ** 2;
+    s += 2 * 6371000 * Math.asin(Math.sqrt(h)); } return s;
+}
+function fitCoords(cs) {
+  const b = cs.reduce((b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])], [180, 90, -180, -90]);
+  map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 17 });
+}
+function parseGpx(text, fname) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('not valid GPX/XML');
+  const out = [];
+  const take = (els, nm) => { const cs = [...els].map(p => [+p.getAttribute('lon'), +p.getAttribute('lat')]).filter(c => isFinite(c[0]) && isFinite(c[1])); if (cs.length > 1) out.push({ name: nm, coords: cs }); };
+  doc.querySelectorAll('trk').forEach((t, i) => t.querySelectorAll('trkseg').forEach((s, j) => take(s.querySelectorAll('trkpt'), (t.querySelector('name')?.textContent || fname) + (j ? ` (${j + 1})` : ''))));
+  doc.querySelectorAll('rte').forEach(r => take(r.querySelectorAll('rtept'), r.querySelector('name')?.textContent || fname));
+  if (!out.length) { const w = doc.querySelectorAll('wpt'); if (w.length > 1) take(w, fname + ' (waypoints)'); }
+  return out;
+}
+async function importFiles(files) {
+  let n = 0;
+  for (const f of files) {
+    try {
+      for (const l of parseGpx(await f.text(), f.name.replace(/\.gpx$/i, ''))) {
+        const rec = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 7), name: l.name, coords: l.coords, color: '#e6007e', created: Date.now() };
+        await idb.put('lines', rec); lines.push(rec); n++;
+      }
+    } catch (e) { alert(`${f.name}: ${e.message}`); }
+  }
+  refreshLines(); if (n) { hide('lines'); fitCoords(lines[lines.length - 1].coords); }
+}
+let draft = null;
+function setDraft() {
+  const f = []; if (draft && draft.length) { f.push(...draft.map(c => ({ type: 'Feature', geometry: { type: 'Point', coordinates: c }, properties: {} })));
+    if (draft.length > 1) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: draft }, properties: {} }); }
+  map.getSource('draft').setData({ type: 'FeatureCollection', features: f });
+  document.getElementById('draw-info').textContent = draft && draft.length ? `${draft.length} points · ${(lengthM(draft) / 1000).toFixed(2)} km` : 'Tap the map to add points';
+}
+function startDraw() { draft = []; hide('lines'); document.getElementById('drawbar').hidden = false; setDraft(); }
+function endDraw() { draft = null; document.getElementById('drawbar').hidden = true; setDraft(); }
+
+/* ------------------------------------------------------------ UI */
+function show(id) { document.getElementById(id).hidden = false; }
+function hide(id) { document.getElementById(id).hidden = true; }
+
+function fillResorts() {
+  const sel = document.getElementById('resort');
+  sel.innerHTML = '<option value="">Resort…</option>';
+  const regions = {};
+  for (const a of MANIFEST.areas) for (const r of a.resorts) (regions[r.region] ||= []).push({ ...r, area: a });
+  for (const [reg, rs] of Object.entries(regions)) {
+    const g = document.createElement('optgroup'); g.label = reg;
+    for (const r of rs) { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; g.appendChild(o); }
+    sel.appendChild(g);
+  }
+  sel.onchange = () => {
+    const r = Object.values(regions).flat().find(x => x.id === sel.value); if (!r) return;
+    map.flyTo({ center: [r.center[1], r.center[0]], zoom: 14 }); follow = false; document.getElementById('btn-centre').classList.remove('on');
+  };
+}
+
+async function init() {
+  MANIFEST = await (await fetch(BASE + 'data/areas.json')).json();
+  const saved = JSON.parse(LS.getItem('view') || 'null');
+  map = new maplibregl.Map({
+    container: 'map', style: buildStyle(),
+    center: saved ? saved.c : [137.8187, 36.7019], zoom: saved ? saved.z : 13,
+    minZoom: 5, maxZoom: 20, maxPitch: 0, dragRotate: false, pitchWithRotate: false, attributionControl: false,
+  });
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 110 }), 'bottom-left');
+  map.on('moveend', () => LS.setItem('view', JSON.stringify({ c: map.getCenter().toArray(), z: map.getZoom() })));
+  map.on('dragstart', () => { follow = false; document.getElementById('btn-centre').classList.remove('on'); });
+  map.on('error', () => {}); // missing tiles offline are expected outside stored areas
+  map.on('click', (e) => { if (draft) { draft.push([e.lngLat.lng, e.lngLat.lat]); setDraft(); } });
+  map.on('load', () => { applyMode(); loadLines(); loadOsm(); });
+  window.__map = map;
+
+  fillResorts();
+  document.querySelectorAll('#layerseg button').forEach(b => b.onclick = () => { mode = b.dataset.layer; applyMode(); });
+  document.getElementById('btn-osm').onclick = () => { showOsm = !showOsm; applyMode(); };
+  const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
+  op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
+
+  document.getElementById('intro-ok').onclick = () => { hide('intro'); startGps(); enableCompass(); };
+  document.getElementById('btn-centre').onclick = () => {
+    follow = true; document.getElementById('btn-centre').classList.add('on');
+    if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
+  };
+  document.getElementById('btn-compass').onclick = enableCompass;
+  document.getElementById('btn-storage').onclick = async () => { show('storage'); await renderStorage(); checkAll(); };
+  document.getElementById('btn-lines').onclick = () => { show('lines'); refreshLines(); };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => hide(b.dataset.close));
+  document.getElementById('attrib-more').onclick = (e) => { e.preventDefault(); show('sources'); };
+  document.getElementById('st-download').onclick = async () => {
+    const ids = []; for (const a of MANIFEST.areas) if ((await storedRecord(a.id)).selected) ids.push(a.id);
+    if (!ids.length) { setStatus('Tick the areas you want first.'); return; }
+    downloadAreas(ids);
+  };
+  document.getElementById('st-verify').onclick = checkAll;
+  document.getElementById('st-stop').onclick = () => { if (dlAbort) dlAbort.stop = true; };
+  document.getElementById('ln-draw').onclick = startDraw;
+  document.getElementById('ln-file').onchange = (e) => { importFiles([...e.target.files]); e.target.value = ''; };
+  document.getElementById('draw-undo').onclick = () => { draft.pop(); setDraft(); };
+  document.getElementById('draw-cancel').onclick = endDraw;
+  document.getElementById('draw-finish').onclick = async () => {
+    if (!draft || draft.length < 2) { endDraw(); return; }
+    const name = prompt('Name this line', 'Line ' + new Date().toLocaleString()) || 'Line';
+    const rec = { id: 'l' + Date.now(), name, coords: draft.slice(), color: '#e6007e', created: Date.now() };
+    await idb.put('lines', rec); lines.push(rec); endDraw(); refreshLines();
+  };
+
+  // On start-up, check stored areas so a warning shows if anything is missing.
+  setTimeout(async () => { await checkAll(); }, 1500);
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+init();
