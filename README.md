@@ -30,7 +30,7 @@ drawing. Install it from Safari to the Home Screen. No App Store and no Mac need
 | **Terrain** | GSI `hillshademap` (to 16) + `relief` colour elevation (to 15) + contours | 16 / 15 (source max) | 20 |
 | **Blend** | Satellite + contours, contour opacity slider (default 50%) | 18 | 20 |
 | Contours | Built here from GSI DEM5A (5 m laser), with DEM5B, DEM5C and DEM10B filling any gaps | vector z15 | 20, always sharp |
-| Lifts & runs (toggle, on any layer) | OpenStreetMap via the Overpass API, extracted at build time | vector | 20 |
+| Lifts & runs (toggle, on any layer) | OpenStreetMap, Geofabrik Chubu extract (ODbL), processed at build time | vector | 20 |
 | Altitude readout | GPS altitude, plus map elevation from the stored GSI DEM tile under the GPS dot | n/a | n/a |
 
 **Why there is no "standard map" layer:** GSI's standard map (`std`) is a *basic survey result*
@@ -93,11 +93,16 @@ The app shows "© OpenStreetMap contributors" (linked to the copyright page) on 
 times, and names the ODbL with a link in the sources panel. The extracted files
 `app/data/osm/*.geojson` are OSM data and remain under the **ODbL 1.0**.
 
-Overpass API usage guideline, <https://dev.overpass-api.de/overpass-doc/en/preface/commons.html>:
+Source file: Geofabrik's Chubu extract, <https://download.geofabrik.de/asia/japan/chubu.html>
+(one file download per rebuild, so no per-query load on OSM servers). Geofabrik redistributes OSM
+data under the same ODbL terms. The extract is processed by `.github/workflows/osm.yml` on GitHub
+Actions (Actions tab, "Build OSM lifts & runs", Run workflow), because this build machine couldn't
+reach Geofabrik. `python3 build/osm.py` does the same locally; `--overpass` switches to the
+Overpass API, whose guideline is:
 
 > "As a broad guideline to stay within safety margins, users are expected to send a maximum of about 10000 requests per day and keep their download volume below about 1 GB per day."
 
-The build sends one query per download area (5 in total) and caches the replies.
+(<https://dev.overpass-api.de/overpass-doc/en/preface/commons.html>; that path sends one query per area, 5 in total.)
 
 ### Not used
 Google Maps, Apple Maps and OpenSnowMap tiles are not used anywhere.
@@ -110,19 +115,43 @@ See `build/report.md` (generated) for tile counts and estimated MB per area and 
 
 | Area | Resorts | Files | Est. MB | Photo z10-18 | Hillshade z10-16 | Relief z10-15 | Contours z12-15 | DEM | OSM lifts & runs |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Tsugaike, Norikura & Cortina | Hakuba Cortina, Hakuba Norikura, Tsugaike | 4,195 | 99 | 3,641 / 60 MB | 289 / 19 MB | 96 / 10 MB | 91 / 2 MB | 78 / 8 MB | 0 kB |
-| Happo One, Hakuba 47 & Goryu | Happo One, Hakuba 47, Goryu | 4,782 | 114 | 4,167 / 72 MB | 323 / 21 MB | 104 / 10 MB | 100 / 3 MB | 88 / 8 MB | 0 kB |
-| Madarao & Tangram | Madarao, Tangram | 1,978 | 43 | 1,693 / 26 MB | 144 / 6 MB | 51 / 5 MB | 49 / 1 MB | 41 / 4 MB | 0 kB |
-| Myoko Kogen: Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen | Seki Onsen, Akakura Kanko, Ikenotaira, Suginohara | 5,116 | 120 | 4,459 / 79 MB | 345 / 21 MB | 114 / 9 MB | 106 / 2 MB | 92 / 9 MB | 0 kB |
-| Lotte Arai | Lotte Arai | 2,378 | 57 | 2,040 / 36 MB | 171 / 8 MB | 61 / 6 MB | 57 / 2 MB | 49 / 5 MB | 0 kB |
-| **Total** | | **18,449** | **432** | | | | | | |
+| Tsugaike, Norikura & Cortina | Hakuba Cortina, Hakuba Norikura, Tsugaike | 4,196 | 98 | 3,641 / 60 MB | 289 / 19 MB | 96 / 10 MB | 91 / 1 MB | 78 / 8 MB | 69 kB |
+| Happo One, Hakuba 47 & Goryu | Happo One, Hakuba 47, Goryu | 4,783 | 113 | 4,167 / 72 MB | 323 / 21 MB | 104 / 10 MB | 100 / 1 MB | 88 / 8 MB | 75 kB |
+| Madarao & Tangram | Madarao, Tangram | 1,979 | 42 | 1,693 / 26 MB | 144 / 6 MB | 51 / 5 MB | 49 / 0 MB | 41 / 4 MB | 56 kB |
+| Myoko Kogen: Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen | Seki Onsen, Akakura Kanko, Ikenotaira, Suginohara | 5,117 | 119 | 4,459 / 79 MB | 345 / 21 MB | 114 / 9 MB | 106 / 1 MB | 92 / 9 MB | 77 kB |
+| Lotte Arai | Lotte Arai | 2,379 | 56 | 2,040 / 36 MB | 171 / 8 MB | 61 / 6 MB | 57 / 1 MB | 49 / 5 MB | 20 kB |
+| **Total** | | **18,454** | **428** | | | | | | |
 
 Measured in the headless test: downloading **Happo One, 47 & Goryu** took 9.2 minutes and used **116 MB**
-of real storage (estimate 114 MB). All five areas need about **432 MB** (estimate).
+of real storage (estimate 114 MB). All five areas need about **428 MB** (estimate).
 
 Elevation source used for the contours (share of DEM pixels): Hakuba areas 99.9% DEM5A (5 m laser)
 and 0.1% DEM10B. Myoko areas 98.4% DEM5A and 1.6% DEM10B (10 m), where the 5 m data has gaps.
 
+
+### Lifts & runs coverage (OpenStreetMap, extract dated 2026-12-13)
+
+| Resort | Lifts | Runs | Named runs | Flag |
+|---|---:|---:|---:|---|
+| Hakuba Cortina | 12 | 32 | 24 | |
+| Hakuba Norikura | 14 | 30 | 23 | |
+| Tsugaike | 24 | 49 | 25 | |
+| Happo One | 22 | 47 | 37 | |
+| Hakuba 47 | 8 | 20 | 0 | **no run names** |
+| Goryu | 14 | 25 | 0 | **no run names** |
+| Madarao | 9 | 68 | 63 | |
+| Tangram | 7 | 54 | 44 | |
+| Seki Onsen | 6 | 17 | 4 | **few run names** |
+| Akakura Kanko | 15 | 26 | 16 | |
+| Ikenotaira | 7 | 23 | 5 | **few run names** |
+| Suginohara | 10 | 37 | 16 | names patchy |
+| Lotte Arai | 5 | 15 | 14 | |
+
+`build/osm-report.md` also compares OSM lift counts with GSI's ropeway lines and flags most
+resorts as THIN on lifts. That comparison over-counts GSI (its lines are split at tile edges and
+stations), so treat it as a prompt to eyeball the map, not proof of missing lifts. OSM is
+volunteer data: lifts can be missing, renamed or removed, and difficulty is what a mapper entered,
+not the resort's official grade.
 
 ## Hosting (free, HTTPS)
 
@@ -170,10 +199,11 @@ tiles are kept.
 ## Rebuilding / adding a resort
 
 ```sh
-pip install numpy pillow scipy scikit-image shapely pyproj mapbox-vector-tile
+pip install numpy pillow scipy scikit-image shapely pyproj mapbox-vector-tile osmium
 python3 build/build.py            # everything (downloads are cached in build/cache/)
 python3 build/build.py --areas hakuba-central   # rebuild contours for one region only
-python3 build/osm.py --refresh    # refetch OpenStreetMap lifts & runs
+python3 build/osm.py --refresh    # refetch the Geofabrik extract and rebuild lifts & runs
+                                  # (or run the "Build OSM lifts & runs" workflow on GitHub)
 ```
 
 To add a resort, add one entry to `resorts.json`:
@@ -207,5 +237,7 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Storage.** iOS can evict website data that isn't used for a while. A Home Screen web app gets more protection, and the app asks for persistent storage, but iOS decides [?]. Open the storage panel the night before a tour: anything missing shows in red.
 - **Downloads** happen only while the app is open in front, on wifi. There's no background download on iOS.
 - **Area outlines** come from GSI lift lines plus a 1 km buffer. Exit roads and touring summits were added from GSI place labels (see `resorts.json`), are approximate, and won't cover every possible line. Check that your planned line is inside the dashed cyan outline.
+- **Lifts & runs** come from OpenStreetMap and are incomplete in places (no run names at Hakuba 47 and Goryu; few at Seki Onsen and Ikenotaira). They're for orientation only.
+- **Contours stop at the dashed area outline**, so outside a downloaded area you get photo and terrain shading only.
 - **Not verified on a real iPhone by me.** Testing ran in headless Chromium with the network cut and GPS simulated. Real-device checks (Safari install, airplane mode, real GPS, iOS storage behaviour) are the steps in *Install on iPhone* above.
 
