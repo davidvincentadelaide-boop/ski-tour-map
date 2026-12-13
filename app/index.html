@@ -27,6 +27,7 @@
     <button data-layer="blend" class="on">Blend</button>
   </div>
   <button id="btn-osm" class="chip" title="Lifts and runs from OpenStreetMap">Lifts &amp; runs</button>
+  <button id="btn-guide" class="chip" title="Zone and gate notes from your powder guide">Guide</button>
   <div id="blendrow"><label for="opacity">Contours</label><input id="opacity" type="range" min="0" max="100" value="50"><span id="opacityval">50%</span></div>
   <div id="warnbar" hidden></div>
 </div>
@@ -108,7 +109,8 @@
       <li>Terrain: 地理院タイル 陰影起伏図 and 色別標高図 (GSI). 海域部は海上保安庁海洋情報部の資料を使用して作成.</li>
       <li>Contours: 地理院タイル（標高タイル（基盤地図情報数値標高モデル））を加工して作成. Made from GSI DEM5A/5B/5C/DEM10B by this app's build script, not by GSI.</li>
       <li>Lift extents used to size the download areas: 地理院地図Vector (GSI).</li>
-      <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted once at build time through the Overpass API. Run colours: green easy, red intermediate, black advanced/expert/freeride, grey dashed = no difficulty in OSM. Run colours are OSM's tagged difficulty, not a judgement of conditions.</li>
+      <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted at build time from the Geofabrik Chubu extract. Run colours: green easy, red intermediate, black advanced/expert/freeride, grey dashed = no difficulty in OSM. Run colours are OSM's tagged difficulty, not a judgement of conditions.</li>
+      <li>Guide points: from the user's own powder-guide notes (mainly Powderhounds), placed at named OSM lifts and runs. Approximate, unofficial. <a href="guide.html">Guide notes and sources</a>.</li>
       <li>Map engine: MapLibre GL JS (BSD-3). Label font: Noto Sans (SIL OFL).</li>
     </ul>
     <p class="small">This is a map, not a safety tool. No avalanche, snowpack or route information.</p>

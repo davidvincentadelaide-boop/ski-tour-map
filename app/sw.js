@@ -1,11 +1,11 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261213232609';
+const VERSION = 'shell-20261213235244';
 const TILE_CACHE = 'tiles-v1';
 const SHELL = [
   './', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'fonts/Noto Sans Regular/0-255.pbf',
-  'data/areas.json', 'data/resorts.geojson',
+  'data/areas.json', 'data/resorts.geojson', 'data/guide.json', 'guide.html',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
@@ -43,7 +43,7 @@ self.addEventListener('fetch', (e) => {
       const c = await caches.open(VERSION);
       if (req.mode === 'navigate') {
         // Network first for the page so updates arrive; fall back to the cached shell offline.
-        try { const r = await fetch(req); return r; } catch (err) { return (await c.match('index.html')) || (await c.match('./')); }
+        try { const r = await fetch(req); return r; } catch (err) { return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || (await c.match('./')); }
       }
       const hit = await c.match(req, { ignoreSearch: true });
       if (hit) return hit;

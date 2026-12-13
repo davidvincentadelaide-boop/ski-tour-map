@@ -73,3 +73,6 @@ button:disabled { opacity: .45; }
 /* keep the scale bar clear of the readout and the credits */
 .maplibregl-ctrl-bottom-left { bottom: calc(env(safe-area-inset-bottom) + 22px); }
 #readout { bottom: calc(env(safe-area-inset-bottom) + 50px); }
+
+.gnote p { margin: 4px 0; font-size: 13px; }
+.gnote .small { color: #555; font-size: 11px; }

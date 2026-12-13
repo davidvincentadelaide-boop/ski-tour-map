@@ -46,6 +46,10 @@ const idb = (() => {
 const RUN_COLOR = ['match', ['get', 'difficulty'], 'easy', '#1e9e3a', 'intermediate', '#d32f2f', 'advanced', '#000000', '#777777'];
 const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-lift-casing', 'osm-lift', 'osm-run-label', 'osm-lift-label'];
 let showOsm = LS.getItem('osm') !== '0';
+let showGuide = LS.getItem('guide') === '1';
+const GUIDE_LAYERS = ['guide-pt', 'guide-label'];
+const GUIDE_COLOR = ['match', ['get', 'kind'], 'gate', '#b35c00', 'nogo', '#444444', 'info', '#6a3d9a', 'beginner', '#3d6f8f', '#2f6ea5'];
+const GUIDE_TAG = { zone: 'Zone', gate: 'Gate', nogo: 'No-go', info: 'Info', beginner: 'Beginner area' };
 function contourColor() { return mode === 'terrain' ? '#7a3d0a' : '#ff8a1c'; }
 function buildStyle() {
   return {
@@ -58,6 +62,7 @@ function buildStyle() {
       contours: { type: 'vector', tiles: [BASE + 'data/contours/{z}/{x}/{y}.pbf'], minzoom: 12, maxzoom: 15 },
       areas: { type: 'geojson', data: BASE + 'data/resorts.geojson' },
       osm: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      guide: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       lines: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       draft: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       acc: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -101,6 +106,14 @@ function buildStyle() {
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 18, 14, 20, 16], 'symbol-spacing': 400, 'text-max-angle': 30, 'text-keep-upright': true, 'text-offset': [0, -0.8] },
         paint: { 'text-color': '#111111', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
+      { id: 'guide-pt', type: 'circle', source: 'guide', minzoom: 12,
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 7], 'circle-color': GUIDE_COLOR,
+          'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
+      { id: 'guide-label', type: 'symbol', source: 'guide', minzoom: 13,
+        layout: { 'text-field': ['concat', ['match', ['get', 'kind'], 'gate', 'GATE: ', 'nogo', 'NO-GO: ', ''], ['get', 'name']],
+          'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 18, 14],
+          'text-anchor': 'left', 'text-offset': [0.9, 0], 'text-max-width': 12, 'text-optional': true },
+        paint: { 'text-color': GUIDE_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
       { id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.15 } },
       { id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': '#1a73e8', 'line-width': 1.2, 'line-opacity': 0.7 } },
       { id: 'lines-casing', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6.5 } },
@@ -120,6 +133,9 @@ function applyMode() {
   for (const id of ['contour-minor', 'contour-index', 'contour-label']) map.setLayoutProperty(id, 'visibility', showContours ? 'visible' : 'none');
   for (const id of OSM_LAYERS) map.setLayoutProperty(id, 'visibility', showOsm ? 'visible' : 'none');
   document.getElementById('btn-osm').classList.toggle('on', showOsm);
+  for (const id of GUIDE_LAYERS) map.setLayoutProperty(id, 'visibility', showGuide ? 'visible' : 'none');
+  document.getElementById('btn-guide').classList.toggle('on', showGuide);
+  LS.setItem('guide', showGuide ? '1' : '0');
   LS.setItem('osm', showOsm ? '1' : '0');
   const op = mode === 'blend' ? contourOpacity / 100 : 1;
   map.setPaintProperty('contour-minor', 'line-color', contourColor());
@@ -320,6 +336,19 @@ async function loadOsm() {
   map.getSource('osm')?.setData({ type: 'FeatureCollection', features: feats });
 }
 
+/* ------------------------------------------------------------ Powder-guide notes */
+async function loadGuide() {
+  try { const r = await fetch(BASE + 'data/guide.json'); if (r.ok) map.getSource('guide')?.setData(await r.json()); } catch (e) {}
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function showGuideNote(f) {
+  const p = f.properties;
+  new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(f.geometry.coordinates).setHTML(
+    `<div class="gnote"><b>${esc(GUIDE_TAG[p.kind] || '')}: ${esc(p.name)}</b><p>${esc(p.note)}</p>` +
+    `<p class="small">Approximate position (marks ${esc(p.anchor)}). From your guide notes, not official. ` +
+    `Not a safety rating. <a href="guide.html">Guide</a></p></div>`).addTo(map);
+}
+
 /* ------------------------------------------------------------ GPS */
 let me = null, meMarker = null, follow = false, compassHeading = null, lastFixAt = 0;
 function circlePoly(lon, lat, r) {
@@ -512,13 +541,19 @@ async function init() {
   map.on('moveend', () => LS.setItem('view', JSON.stringify({ c: map.getCenter().toArray(), z: map.getZoom() })));
   map.on('dragstart', () => { follow = false; document.getElementById('btn-centre').classList.remove('on'); });
   map.on('error', () => {}); // missing tiles offline are expected outside stored areas
-  map.on('click', (e) => { if (draft) { draft.push([e.lngLat.lng, e.lngLat.lat]); setDraft(); } });
-  map.on('load', () => { applyMode(); loadLines(); loadOsm(); });
+  map.on('click', (e) => {
+    if (draft) { draft.push([e.lngLat.lng, e.lngLat.lat]); setDraft(); return; }
+    if (!showGuide) return;
+    const hit = map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ['guide-pt'] });
+    if (hit.length) showGuideNote(hit[0]);
+  });
+  map.on('load', () => { applyMode(); loadLines(); loadOsm(); loadGuide(); });
   window.__map = map;
 
   fillResorts();
   document.querySelectorAll('#layerseg button').forEach(b => b.onclick = () => { mode = b.dataset.layer; applyMode(); });
   document.getElementById('btn-osm').onclick = () => { showOsm = !showOsm; applyMode(); };
+  document.getElementById('btn-guide').onclick = () => { showGuide = !showGuide; applyMode(); };
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 

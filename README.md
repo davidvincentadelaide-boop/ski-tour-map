@@ -153,6 +153,18 @@ stations), so treat it as a prompt to eyeball the map, not proof of missing lift
 volunteer data: lifts can be missing, renamed or removed, and difficulty is what a mapper entered,
 not the resort's official grade.
 
+### Guide notes (from your powder guide)
+
+`build/guide-points.json` holds 25 zone, gate and rule notes from the user's own powder field guide
+(Hakuba and Myoko; mainly Powderhounds). `python3 build/guide.py` places each at a named OSM lift
+or run (lift top/bottom picked by GSI elevation; Mt Maeyama at its GSI summit label) and writes
+`app/data/guide.json`. All 25 fall inside the existing download areas, so no area was widened.
+The **Guide** chip shows them; tap a point for its note. `app/guide.html` is the reference page
+(cached offline). Left out on purpose: condition ladders, "prioritise when" advice, wind and aspect
+tips, trip dates, bases and drive times. The guide has no touring routes with positions, so no
+route lines were added: draw your own or import a GPX. Items the guide names but OSM can't anchor
+(e.g. Seki Onsen's lifts, Tsugaike's individual gates) are listed under `not_placed`.
+
 ## Hosting (free, HTTPS)
 
 The app is static files in `app/`. Service workers and GPS need HTTPS. Two free options, and
@@ -238,6 +250,7 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Downloads** happen only while the app is open in front, on wifi. There's no background download on iOS.
 - **Area outlines** come from GSI lift lines plus a 1 km buffer. Exit roads and touring summits were added from GSI place labels (see `resorts.json`), are approximate, and won't cover every possible line. Check that your planned line is inside the dashed cyan outline.
 - **Lifts & runs** come from OpenStreetMap and are incomplete in places (no run names at Hakuba 47 and Goryu; few at Seki Onsen and Ikenotaira). They're for orientation only.
+- **Guide points are approximate and unofficial.** They mark the named lift or run, not a zone's edges or a gate's exact spot, and come from third-party guides that may be out of date.
 - **Contours stop at the dashed area outline**, so outside a downloaded area you get photo and terrain shading only.
 - **Not verified on a real iPhone by me.** Testing ran in headless Chromium with the network cut and GPS simulated. Real-device checks (Safari install, airplane mode, real GPS, iOS storage behaviour) are the steps in *Install on iPhone* above.
 
