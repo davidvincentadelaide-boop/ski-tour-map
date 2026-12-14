@@ -219,7 +219,7 @@ tiles are kept.
 
 - **Resort switcher** (top left) jumps to any of the 13 resorts.
 - **Satellite / Terrain / Blend** switch the base. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain.
-- **Lifts & runs** overlays OSM lifts (thin dark lines, named) and runs coloured by OSM difficulty: green easy, red intermediate, black advanced/expert/freeride, grey dashed when OSM has no difficulty. It works on every layer.
+- **Lifts & runs** overlays OSM lifts (yellow with end-station dots, named) and runs coloured by OSM difficulty: green easy, red intermediate, black advanced/expert/freeride, grey dashed when OSM has no difficulty. It works on every layer.
 - **◎** centres on you and follows until you pan. **N** turns on the compass heading.
 - The readout shows position, **± accuracy in metres** (amber above 30 m), GPS altitude, and the **map elevation** under the dot from the stored GSI DEM.
 - **✎ Lines:** *Import GPX* (tracks, routes, or waypoints in order) or *Draw a line* (tap points, Undo, Save). Lines are saved on the phone, work offline, and show on every layer.
@@ -264,6 +264,7 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`), converted from magnetic to true north with GSI's declination table. Phone compasses drift near metal, cars and lift pylons: check against the map.
 - **Readout.** One compact line: map elevation and GPS accuracy, or "Outside map areas" in orange when you're beyond every downloaded area. Tap it for coordinates, GPS altitude, the elevation source and compass detail. Credits sit on one line at the bottom; ⓘ opens sources and the safety note.
 - **Panels.** Every panel keeps its title and a 44 px ✕ pinned below the status bar, stays clear of the home indicator, and closes when you tap outside it. In Offline storage the Download and Check buttons stay pinned at the bottom of the list.
+- **Lifts.** Yellow with a dark outline and a dot at each end station, so they stand out from runs (green, red, black) and contours on every base layer. While slope shading is on they turn white, because the 30-35° band is also yellow.
 - **GPS altitude** from the phone is less reliable than the *map elevation* line, which reads the stored DEM under the GPS dot. Both are shown.
 - **Storage.** iOS can evict website data that isn't used for a while. A Home Screen web app gets more protection, and the app asks for persistent storage, but iOS decides [?]. Open the storage panel the night before a tour: anything missing shows in red.
 - **Downloads** happen only while the app is open in front, on wifi. There's no background download on iOS.

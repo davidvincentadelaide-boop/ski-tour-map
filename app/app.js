@@ -45,10 +45,11 @@ const idb = (() => {
 
 /* ------------------------------------------------------------ map style */
 const RUN_COLOR = ['match', ['get', 'difficulty'], 'easy', '#1e9e3a', 'intermediate', '#d32f2f', 'advanced', '#000000', '#777777'];
-const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-lift-casing', 'osm-lift', 'osm-run-label', 'osm-lift-label'];
+const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-lift-casing', 'osm-lift', 'osm-lift-end', 'osm-run-label', 'osm-lift-label'];
 let showOsm = LS.getItem('osm') !== '0';
 let showGuide = LS.getItem('guide') === '1';
 const GUIDE_LAYERS = ['guide-pt', 'guide-label'];
+const LIFT_COLOR = '#ffd60a';
 const GUIDE_COLOR = ['match', ['get', 'kind'], 'gate', '#b35c00', 'nogo', '#444444', 'info', '#6a3d9a', 'beginner', '#3d6f8f', '#2f6ea5'];
 const GUIDE_TAG = { zone: 'Zone', gate: 'Gate', nogo: 'No-go', info: 'Info', beginner: 'Beginner area' };
 // Contours: on the photo (Blend) a near-white line with a thin dark casing reads over dark forest,
@@ -108,17 +109,22 @@ function buildStyle() {
       { id: 'osm-run-unknown', type: 'line', source: 'osm', filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['==', ['get', 'difficulty'], 'unknown']],
         paint: { 'line-color': '#777777', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 16, 2.2, 20, 3.5], 'line-dasharray': [2, 2] } },
       { id: 'osm-lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
-        paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 18, 3.5] } },
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#1a1206', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3.2, 15, 5, 18, 7, 20, 8] } },
       { id: 'osm-lift', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
-        paint: { 'line-color': '#1b1b1b', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 18, 1.6] } },
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': LIFT_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 15, 2.6, 18, 3.8, 20, 4.5] } },
+      { id: 'osm-lift-end', type: 'circle', source: 'osm', minzoom: 13, filter: ['==', ['get', 'kind'], 'lift_end'],
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 16, 5, 20, 7], 'circle-color': LIFT_COLOR,
+          'circle-stroke-color': '#1a1206', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 2.5] } },
       { id: 'osm-run-label', type: 'symbol', source: 'osm', minzoom: 14, filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['!=', ['get', 'name'], '']],
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 18, 14, 20, 16], 'symbol-spacing': 300, 'text-max-angle': 40, 'text-keep-upright': true },
         paint: { 'text-color': RUN_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
       { id: 'osm-lift-label', type: 'symbol', source: 'osm', minzoom: 13, filter: ['all', ['==', ['get', 'kind'], 'lift'], ['!=', ['get', 'name'], '']],
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 18, 14, 20, 16], 'symbol-spacing': 400, 'text-max-angle': 30, 'text-keep-upright': true, 'text-offset': [0, -0.8] },
-        paint: { 'text-color': '#111111', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 12, 18, 15, 20, 17], 'symbol-spacing': 400, 'text-max-angle': 30, 'text-keep-upright': true, 'text-offset': [0, -1] },
+        paint: { 'text-color': '#1a1206', 'text-halo-color': '#ffe14d', 'text-halo-width': 2.4 } },
       { id: 'guide-pt', type: 'circle', source: 'guide', minzoom: 12,
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 7], 'circle-color': GUIDE_COLOR,
           'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
@@ -161,6 +167,11 @@ function applyMode() {
   document.getElementById('slopelegend').hidden = !showSlope;
   placeLegend();
   LS.setItem('slope', showSlope ? '1' : '0');
+  // Lifts are yellow, but the 30-35° slope band is yellow too, so lifts go white while shading is on
+  const lc = showSlope ? '#ffffff' : LIFT_COLOR;
+  map.setPaintProperty('osm-lift', 'line-color', lc);
+  map.setPaintProperty('osm-lift-end', 'circle-color', lc);
+  map.setPaintProperty('osm-lift-label', 'text-halo-color', showSlope ? '#ffffff' : '#ffe14d');
   const op = mode === 'blend' ? contourOpacity / 100 : 1;
   map.setPaintProperty('contour-minor', 'line-color', contourColor());
   map.setPaintProperty('contour-index', 'line-color', contourColor());
@@ -361,6 +372,11 @@ async function loadOsm() {
   for (const a of MANIFEST.areas) for (const f of a.files || []) {
     if (!f.startsWith('data/osm/')) continue;
     try { const r = await fetch(BASE + f); if (r.ok) feats.push(...(await r.json()).features); } catch (e) {}
+  }
+  // A dot at each end station so lifts read at a glance
+  for (const f of feats.slice()) if (f.properties.kind === 'lift' && f.geometry.type === 'LineString') {
+    const c = f.geometry.coordinates;
+    for (const pt of [c[0], c[c.length - 1]]) feats.push({ type: 'Feature', properties: { kind: 'lift_end' }, geometry: { type: 'Point', coordinates: pt } });
   }
   map.getSource('osm')?.setData({ type: 'FeatureCollection', features: feats });
 }

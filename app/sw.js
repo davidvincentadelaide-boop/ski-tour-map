@@ -1,5 +1,5 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261214035507';
+const VERSION = 'shell-20261214040242';
 const TILE_CACHE = 'tiles-v1';
 const SHELL = [
   './', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest',
