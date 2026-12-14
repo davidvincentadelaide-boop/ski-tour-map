@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214121956">
+<link rel="stylesheet" href="style.css?v=20261214123923">
 </head>
 <body>
 <script>
@@ -37,7 +37,6 @@
 <header id="header">
   <span id="apptitle"><svg id="logo" viewBox="90 240 844 560" width="30" height="20" aria-hidden="true"><circle cx="668" cy="318" r="124" fill="#e03a3e"/><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#fff"/><path d="M200 660 C 330 620, 400 690, 540 650 S 740 620, 840 670" fill="none" stroke="#0b2545" stroke-width="34"/></svg>Japan Ski Maps</span>
   <select id="resort" aria-label="Resort"></select>
-  <button id="btn-help" aria-label="How to use" title="How to use">?</button>
 </header>
 <div id="topbar">
   <div id="warnbar" hidden></div>
@@ -45,6 +44,7 @@
 <div id="topright">
   <button id="btn-layers" class="iconbtn" title="Map layers" aria-label="Map layers"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg><span class="lab">Layers</span></button>
   <button id="btn-compass" class="iconbtn" title="Tap: north up. Tap again: heading up" aria-label="Compass: north up or heading up"><svg id="needle" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2.5 15.5 12h-7L12 2.5Z" fill="#d32f2f" stroke="none"/><path d="M12 21.5 8.5 12h7L12 21.5Z" fill="#333" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="#fff" stroke="none"/></svg><span class="lab">North</span></button>
+  <button id="btn-help" class="iconbtn" title="How to use" aria-label="How to use"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg><span class="lab">Help</span></button>
 </div>
 
 <!-- right-hand tools: one solid strip, line icons, 44 px targets -->
@@ -222,12 +222,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214121956"></script>
+<script src="app.js?v=20261214123923"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214121956';
+  var V = '20261214123923';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;
