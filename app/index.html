@@ -7,20 +7,23 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ski Map">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#0b2545">
 <title>Ski Tour Map</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214064917">
+<link rel="stylesheet" href="style.css?v=20261214073900">
 </head>
 <body>
 <div id="map"></div>
 
 <!-- top bar: resort chip, layers and compass; everything else lives in the layers sheet -->
-<div id="topbar">
+<header id="header">
+  <span id="apptitle">Japan Ski Maps</span>
   <select id="resort" aria-label="Resort"></select>
+</header>
+<div id="topbar">
   <div id="warnbar" hidden></div>
 </div>
 <div id="topright">
@@ -161,12 +164,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214064917"></script>
+<script src="app.js?v=20261214073900"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214064917';
+  var V = '20261214073900';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;
