@@ -18,20 +18,20 @@ Source: Geofabrik extract https://download.geofabrik.de/asia/japan/chubu-latest.
 
 ## Ski area outlines (landuse=winter_sports)
 
-Approximate ski area from OpenStreetMap, not the patrolled boundary. Inside = within 30 m of the outline. 'Away from lifts/runs' = share of the outline more than 150 m from the hull of the resort's lifts and runs.
+Approximate ski area from OpenStreetMap, not the patrolled boundary. Outline = the resort's own polygon, matched by name. Inside = within 30 m of any ski-area outline. 'Away from lifts/runs' = share of the resort's own outline more than 150 m from the hull of the lifts and runs in its lift box. (Polygons as clipped to the download areas.)
 
 | Resort | Outline | Polygons | km² | Lift length inside | Run length inside | Outline away from lifts/runs | Fit |
 |---|---|---:|---:|---:|---:|---:|---|
-| Hakuba Cortina | yes | 2 | 4.28 | 100% | 100% | 18% | good fit |
-| Hakuba Norikura | yes | 3 | 8.17 | 100% | 100% | 48% | ROUGH: 48% of the outline is away from any lift or run (base area, car parks or neighbouring resort?) |
-| Tsugaike | yes | 2 | 5.75 | 95% | 100% | 3% | good fit |
-| Happo One | yes | 1 | 4.28 | 100% | 100% | 0% | good fit |
-| Hakuba 47 | yes | 2 | 3.11 | 100% | 100% | 3% | good fit |
-| Goryu | yes | 2 | 3.11 | 100% | 100% | 2% | good fit |
-| Madarao | yes | 2 | 3.18 | 100% | 100% | 32% | ROUGH: 32% of the outline is away from any lift or run (base area, car parks or neighbouring resort?) |
-| Tangram | yes | 2 | 3.18 | 100% | 100% | 31% | ROUGH: 31% of the outline is away from any lift or run (base area, car parks or neighbouring resort?) |
-| Seki Onsen | yes | 3 | 2.44 | 100% | 99% | 13% | good fit |
-| Akakura Kanko | yes | 2 | 4.16 | 100% | 100% | 9% | good fit |
-| Ikenotaira | yes | 2 | 6.07 | 100% | 99% | 39% | ROUGH: 39% of the outline is away from any lift or run (base area, car parks or neighbouring resort?) |
-| Suginohara | yes | 2 | 6.07 | 100% | 100% | 1% | good fit |
-| Lotte Arai | yes | 1 | 3.81 | 100% | 99% | 5% | good fit |
+| Hakuba Cortina | Hakuba Cortina | 1 | 2.42 | 100% | 100% | 4% | good fit |
+| Hakuba Norikura | Hakuba Norikura Onsen Ski Resort | 1 | 1.86 | 100% | 100% | 0% | good fit |
+| Tsugaike | Tsugaike Kogen | 1 | 3.89 | 95% | 100% | 4% | good fit |
+| Happo One | Hakuba Happo One | 1 | 4.28 | 100% | 100% | 0% | good fit |
+| Hakuba 47 | Hakuba 47 | 1 | 1.74 | 100% | 100% | 0% | good fit |
+| Goryu | Hakuba Goryu | 1 | 1.37 | 100% | 100% | 0% | good fit |
+| Madarao | Madarao Kogen Mountain Resort | 1 | 1.97 | 100% | 100% | 0% | good fit |
+| Tangram | Tangram Madarao Ski Circus | 1 | 1.21 | 100% | 100% | 0% | good fit |
+| Seki Onsen | Seki Onsen Ski Area | 1 | 0.45 | 100% | 99% | 0% | good fit |
+| Akakura Kanko | Akakura Kanko Ski Resort | 1 | 2.52 | 100% | 100% | 0% | good fit |
+| Ikenotaira | Ikenotaira Onsen ALPEN BLICK Ski Resort | 1 | 1.44 | 100% | 99% | 0% | good fit |
+| Suginohara | Myoko Suginohara Ski Resort | 1 | 4.63 | 100% | 100% | 1% | good fit |
+| Lotte Arai | ARAI SNOW RESORT | 1 | 3.81 | 100% | 99% | 5% | good fit |

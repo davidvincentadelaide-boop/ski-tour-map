@@ -192,16 +192,28 @@ def _metres(g, lat0):
     return transform(lambda x, y, z=None: (x * k * math.cos(math.radians(lat0)), y * 110574.0), g)
 
 
+# Words that pick each resort's own landuse=winter_sports polygon out of its neighbours' (checked against the OSM names).
+OUTLINE_KEY = {"Hakuba Cortina": "Cortina", "Hakuba Norikura": "Norikura", "Tsugaike": "Tsugaike", "Happo One": "Happo",
+               "Hakuba 47": "47", "Goryu": "Goryu", "Madarao": "Madarao Kogen", "Tangram": "Tangram", "Seki Onsen": "Seki",
+               "Akakura Kanko": "Akakura Kanko", "Ikenotaira": "Ikenotaira", "Suginohara": "Suginohara", "Lotte Arai": "ARAI"}
+
+
 def ski_area_fit(r, feats, skiareas):
     """How well the OSM ski-area outline(s) fit this resort's OSM lifts and runs."""
     s_, w, n_, e = r["lift_bbox"]
     zone = box(w, s_, e, n_); lat0 = (s_ + n_) / 2
-    polys = [el["geom"] for el in skiareas if el["geom"].intersects(zone)]
-    if not polys: return {"found": False, "flag": "MISSING: no landuse=winter_sports outline in OSM"}
+    near = [el for el in skiareas if el["geom"].intersects(zone)]
+    if not near: return {"found": False, "flag": "MISSING: no landuse=winter_sports outline in OSM"}
+    # The resort's own outline, matched by name (neighbouring resorts share lift boxes); else everything nearby.
+    key = OUTLINE_KEY.get(r["name"], r["name"])
+    own = [el for el in near if key.lower() in el["tags"].get("name", "").lower() or key.lower() in el["tags"].get("name:en", "").lower()]
+    matched = bool(own); own = own or near
+    polys = [el["geom"] for el in own]
     U = _metres(unary_union(polys), lat0)
+    ALL = _metres(unary_union([el["geom"] for el in near]), lat0)
     lifts = [_metres(shape(f["geometry"]), lat0) for f in feats if f["properties"]["kind"] == "lift" and shape(f["geometry"]).intersects(zone)]
     runs = [_metres(shape(f["geometry"]), lat0) for f in feats if f["properties"]["kind"] in ("run", "run_area") and shape(f["geometry"]).intersects(zone)]
-    Ub = U.buffer(30)   # 30 m tolerance for lines drawn along the edge
+    Ub = ALL.buffer(30)   # lifts/runs inside any ski-area outline (30 m tolerance for lines drawn along the edge)
     share = lambda gs: (sum(g.intersection(Ub).length if g.geom_type != "Polygon" else g.intersection(Ub).area for g in gs) /
                         max(1e-9, sum(g.length if g.geom_type != "Polygon" else g.area for g in gs))) if gs else None
     lin, rin = share(lifts), share(runs)
@@ -211,7 +223,8 @@ def ski_area_fit(r, feats, skiareas):
     if lin is not None and lin < 0.9: flags.append(f"{round((1 - lin) * 100)}% of lift length outside")
     if rin is not None and rin < 0.85: flags.append(f"{round((1 - rin) * 100)}% of run length outside")
     if extra is not None and extra > 0.25: flags.append(f"{round(extra * 100)}% of the outline is away from any lift or run (base area, car parks or neighbouring resort?)")
-    return {"found": True, "polygons": len(polys), "area_km2": round(U.area / 1e6, 2), "lifts_inside": None if lin is None else round(lin, 2),
+    if not matched: flags.append("no outline named for this resort")
+    return {"found": True, "name": " + ".join(el["tags"].get("name", "?") for el in own) if matched else "", "polygons": len(polys), "area_km2": round(U.area / 1e6, 2), "lifts_inside": None if lin is None else round(lin, 2),
             "runs_inside": None if rin is None else round(rin, 2), "outline_away_from_lifts_runs": None if extra is None else round(extra, 2),
             "flag": "ROUGH: " + "; ".join(flags) if flags else "good fit"}
 
@@ -251,7 +264,7 @@ def main(refresh=False, use_overpass=False):
             b = st["runs_by_difficulty"]
             fit = ski_area_fit(cfg[r["id"]], feats, [el for el in allels if el["type"] == "ski_area"]) if not use_overpass else {"found": False, "flag": "not built (Overpass path)"}
             st["ski_area"] = fit
-            fitrows.append(f"| {r['name']} | {'yes' if fit['found'] else 'no'} | {fit.get('polygons', '')} | {fit.get('area_km2', '')} | "
+            fitrows.append(f"| {r['name']} | {fit.get('name') or ('yes' if fit['found'] else 'no')} | {fit.get('polygons', '')} | {fit.get('area_km2', '')} | "
                            f"{'' if fit.get('lifts_inside') is None else round(fit['lifts_inside'] * 100)}{'%' if fit.get('lifts_inside') is not None else ''} | "
                            f"{'' if fit.get('runs_inside') is None else round(fit['runs_inside'] * 100)}{'%' if fit.get('runs_inside') is not None else ''} | "
                            f"{'' if fit.get('outline_away_from_lifts_runs') is None else round(fit['outline_away_from_lifts_runs'] * 100)}{'%' if fit.get('outline_away_from_lifts_runs') is not None else ''} | {fit['flag']} |")
@@ -260,7 +273,7 @@ def main(refresh=False, use_overpass=False):
     json.dump(man, open(mpath, "w"), separators=(",", ":"))
     open(os.path.join(ROOT, "build", "osm-report.md"), "w").write(f"Source: {source}\n\n" + "\n".join(rows) + "\n\n"
         "## Ski area outlines (landuse=winter_sports)\n\nApproximate ski area from OpenStreetMap, not the patrolled boundary. "
-        "Inside = within 30 m of the outline. 'Away from lifts/runs' = share of the outline more than 150 m from the hull of the resort's lifts and runs.\n\n"
+        "Outline = the resort's own polygon, matched by name. Inside = within 30 m of any ski-area outline. 'Away from lifts/runs' = share of the resort's own outline more than 150 m from the hull of the lifts and runs in its lift box.\n\n"
         + "\n".join(fitrows) + "\n")
     print("\n".join(rows))
 

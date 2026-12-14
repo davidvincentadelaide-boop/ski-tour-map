@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214093941">
+<link rel="stylesheet" href="style.css?v=20261214094321">
 </head>
 <body>
 <script>
@@ -157,6 +157,7 @@
     <div class="lbl">On top</div>
     <button id="btn-osm" class="tog" title="Lifts and runs from OpenStreetMap"><span class="sw-ic lift"></span><span class="t">Lifts &amp; runs<small>OpenStreetMap. Colour = OSM difficulty, often patchy in Japan</small></span><span class="sw"></span></button>
     <button id="btn-guide" class="tog" title="Zone and gate notes from your powder guide"><span class="sw-ic guide"></span><span class="t">Guide notes<small>Approximate points from your powder guide</small></span><span class="sw"></span></button>
+    <button id="btn-skiarea" class="tog" title="Approximate ski area from OpenStreetMap"><span class="sw-ic area"></span><span class="t">Ski area outline<small>Approximate ski area (OpenStreetMap), not the patrolled boundary</small></span><span class="sw"></span></button>
     <button id="btn-slope" class="tog" title="Slope angle shading (steepness only, not avalanche risk)"><span class="sw-ic slope"></span><span class="t">Slope angle<small>Steepness only, not avalanche risk</small></span><span class="sw"></span></button>
   </div>
 </div>
@@ -169,7 +170,7 @@
       <li>Terrain: 地理院タイル 陰影起伏図 and 色別標高図 (GSI). 海域部は海上保安庁海洋情報部の資料を使用して作成.</li>
       <li>Contours: 地理院タイル（標高タイル（基盤地図情報数値標高モデル））を加工して作成. Made from GSI DEM5A/5B/5C/DEM10B by this app's build script, not by GSI.</li>
       <li>Lift extents used to size the download areas: 地理院地図Vector (GSI).</li>
-      <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted at build time from the Geofabrik Chubu extract. Lifts: yellow lines with a dot at each end station (white while slope shading is on, because the 30-35° band is yellow). Run colours: green easy, red intermediate, black advanced/expert/freeride, grey = no difficulty in OSM. Dashed lines are ski roads and cat tracks: tagged as such in OSM (dark), or easy runs whose name says road (林道, 迂回路, ロード, Road, Traverse, Connection; green). Most ski roads in Japan are mapped as plain easy runs, so many stay solid. Run colours are OSM's tagged difficulty, not a judgement of conditions, and OSM difficulty in Japan is patchy: some runs have the wrong colour or none.</li>
+      <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted at build time from the Geofabrik Chubu extract. Lifts: yellow lines with a dot at each end station (white while slope shading is on, because the 30-35° band is yellow). Run colours: green easy, red intermediate, black advanced/expert/freeride, grey = no difficulty in OSM. Ski area outline (optional, navy dots): OSM landuse=winter_sports, an approximate ski area drawn by volunteers, not the patrolled boundary; inside does not mean in bounds. Dashed lines are ski roads and cat tracks: tagged as such in OSM (dark), or easy runs whose name says road (林道, 迂回路, ロード, Road, Traverse, Connection; green). Most ski roads in Japan are mapped as plain easy runs, so many stay solid. Run colours are OSM's tagged difficulty, not a judgement of conditions, and OSM difficulty in Japan is patchy: some runs have the wrong colour or none.</li>
       <li>Guide points: from the user's own powder-guide notes (mainly Powderhounds), placed at named OSM lifts and runs. Approximate, unofficial. <a href="guide.html">Guide notes and sources</a>.</li>
       <li>Slope shading: computed on your phone from GSI elevation tiles (DEM5A, DEM10B), 地理院タイル（標高タイル）を加工して作成. Steepness only, not avalanche risk.</li>
       <li>Compass declination: GSI 磁気図2020.0年値 偏角一覧 (国土地理院技術資料). The compass cone shows true north.</li>
@@ -180,12 +181,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214093941"></script>
+<script src="app.js?v=20261214094321"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214093941';
+  var V = '20261214094321';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

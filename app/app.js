@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214093941';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214094321';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -49,7 +49,9 @@ const RUN_COLOR = ['match', ['get', 'difficulty'], 'easy', '#1e9e3a', 'intermedi
 const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-road-casing', 'osm-road', 'osm-lift-casing', 'osm-lift', 'osm-lift-end', 'osm-run-label', 'osm-lift-label'];
 let showOsm = LS.getItem('osm') !== '0';
 let showGuide = LS.getItem('guide') === '1';
-const GUIDE_LAYERS = ['guide-pt', 'guide-label'];
+let showSkiArea = LS.getItem('skiarea') === '1';   // off by default
+const GUIDE_LAYERS = ['guide-pt', 'guide-label', 'guide-gate'];
+const SKIAREA_LAYERS = ['skiarea-casing', 'skiarea-line'];
 const ROAD_NAME = /林道|迂回路|ロード|\b[Rr]oad\b|\b[Tt]raverse\b|\b[Cc]onnection\b/;
 const LIFT_COLOR = '#ffd60a';
 const GUIDE_COLOR = ['match', ['get', 'kind'], 'gate', '#b35c00', 'nogo', '#444444', 'info', '#6a3d9a', 'beginner', '#3d6f8f', '#2f6ea5'];
@@ -102,6 +104,10 @@ function buildStyle() {
           'text-max-angle': 35, 'text-keep-upright': true, 'text-padding': 2 },
         paint: { 'text-color': '#1a1206', 'text-halo-color': '#fffdf5', 'text-halo-width': 1.8 } },
       // ---- OpenStreetMap lifts & runs (toggle)
+      { id: 'skiarea-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'ski_area'], layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-dasharray': [0, 2], 'line-opacity': 0.95 } },
+      { id: 'skiarea-line', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'ski_area'], layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#0b2545', 'line-width': 3.6, 'line-dasharray': [0, 3.333] } },
       { id: 'osm-run-area', type: 'fill', source: 'osm', filter: ['==', ['get', 'kind'], 'run_area'],
         paint: { 'fill-color': RUN_COLOR, 'fill-opacity': 0.12 } },
       { id: 'osm-run-casing', type: 'line', source: 'osm', filter: ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]],
@@ -137,14 +143,20 @@ function buildStyle() {
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 13, 12, 18, 15, 20, 17], 'symbol-spacing': 400, 'text-max-angle': 30, 'text-keep-upright': true, 'text-offset': [0, -1] },
         paint: { 'text-color': '#1a1206', 'text-halo-color': '#ffe14d', 'text-halo-width': 2.4 } },
-      { id: 'guide-pt', type: 'circle', source: 'guide', minzoom: 12,
+      { id: 'guide-pt', type: 'circle', source: 'guide', minzoom: 12, filter: ['!=', ['get', 'kind'], 'gate'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 7], 'circle-color': GUIDE_COLOR,
           'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
-      { id: 'guide-label', type: 'symbol', source: 'guide', minzoom: 13,
+      { id: 'guide-label', type: 'symbol', source: 'guide', minzoom: 13, filter: ['!=', ['get', 'kind'], 'gate'],
         layout: { 'text-field': ['concat', ['match', ['get', 'kind'], 'gate', 'GATE: ', 'nogo', 'NO-GO: ', ''], ['get', 'name']],
           'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 18, 14],
           'text-anchor': 'left', 'text-offset': [0.9, 0], 'text-max-width': 12, 'text-optional': true },
         paint: { 'text-color': GUIDE_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
+      // gates: a distinct gate sign, shown from zoom 11 and placed ahead of other labels
+      { id: 'guide-gate', type: 'symbol', source: 'guide', minzoom: 11, filter: ['==', ['get', 'kind'], 'gate'],
+        layout: { 'icon-image': 'gate-ic', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.75, 15, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          'text-field': ['concat', 'GATE: ', ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 12, 18, 15],
+          'text-anchor': 'left', 'text-offset': [1.3, 0], 'text-max-width': 12, 'text-optional': true, 'symbol-sort-key': 0 },
+        paint: { 'text-color': '#8a3f00', 'text-halo-color': '#ffffff', 'text-halo-width': 2.6 } },
       { id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.15 } },
       { id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': '#1a73e8', 'line-width': 1.2, 'line-opacity': 0.7 } },
       { id: 'lines-casing', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6.5 } },
@@ -171,6 +183,9 @@ function applyMode() {
   for (const id of OSM_LAYERS) map.setLayoutProperty(id, 'visibility', showOsm ? 'visible' : 'none');
   document.getElementById('btn-osm').classList.toggle('on', showOsm);
   for (const id of GUIDE_LAYERS) map.setLayoutProperty(id, 'visibility', showGuide ? 'visible' : 'none');
+  for (const id of SKIAREA_LAYERS) map.setLayoutProperty(id, 'visibility', showSkiArea ? 'visible' : 'none');
+  document.getElementById('btn-skiarea').classList.toggle('on', showSkiArea);
+  LS.setItem('skiarea', showSkiArea ? '1' : '0');
   document.getElementById('btn-guide').classList.toggle('on', showGuide);
   LS.setItem('guide', showGuide ? '1' : '0');
   LS.setItem('osm', showOsm ? '1' : '0');
@@ -820,8 +835,18 @@ async function init() {
   map.on('click', (e) => {
     if (draft) { draft.push([e.lngLat.lng, e.lngLat.lat]); setDraft(); return; }
     if (!showGuide) return;
-    const hit = map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ['guide-pt'] });
+    const hit = map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ['guide-pt', 'guide-gate'] });
     if (hit.length) showGuideNote(hit[0]);
+  });
+  map.on('styleimagemissing', (e) => {
+    if (e.id !== 'gate-ic' || map.hasImage('gate-ic')) return;
+    const S = 56, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
+    c.fillStyle = '#ffffff'; c.beginPath(); c.roundRect(1, 1, S - 2, S - 2, 12); c.fill();
+    c.fillStyle = '#b35c00'; c.beginPath(); c.roundRect(5, 5, S - 10, S - 10, 9); c.fill();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(16, 14); c.lineTo(16, 42); c.moveTo(40, 14); c.lineTo(40, 42);   // posts
+    c.moveTo(16, 22); c.lineTo(40, 22); c.moveTo(16, 32); c.lineTo(40, 32); c.stroke();      // bars
+    map.addImage('gate-ic', c.getImageData(0, 0, S, S), { pixelRatio: 2 });
   });
   map.on('load', () => { applyMode(); loadLines(); loadOsm(); loadGuide(); });
   window.__map = map;
@@ -830,6 +855,13 @@ async function init() {
   document.querySelectorAll('#layerseg button').forEach(b => b.onclick = () => { mode = b.dataset.layer; applyMode(); });
   document.getElementById('btn-osm').onclick = () => { showOsm = !showOsm; applyMode(); };
   document.getElementById('btn-guide').onclick = () => { showGuide = !showGuide; applyMode(); };
+  document.getElementById('btn-skiarea').onclick = () => {
+    if (!showSkiArea && !LS.getItem('skiareaSeen')) {
+      LS.setItem('skiareaSeen', '1');
+      alert('Approximate ski area (OpenStreetMap), not the patrolled boundary.\n\nVolunteers drew these outlines. Inside the line does not mean in bounds or controlled, and outside does not mean closed. Follow the resort\'s own signs, ropes and gates.');
+    }
+    showSkiArea = !showSkiArea; applyMode();
+  };
   document.getElementById('btn-slope').onclick = () => { showSlope = !showSlope; applyMode(); };
   document.getElementById('lg-info').onclick = () => { const h = document.querySelector('#slopelegend .hint2'); h.hidden = !h.hidden; document.getElementById('lg-info').setAttribute('aria-expanded', String(!h.hidden)); };
   document.getElementById('btn-awake').onclick = () => setAwake(!awake);
