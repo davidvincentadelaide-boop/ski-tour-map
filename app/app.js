@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214080158';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214082959';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -59,7 +59,8 @@ const GUIDE_TAG = { zone: 'Zone', gate: 'Gate', nogo: 'No-go', info: 'Info', beg
 let showSlope = LS.getItem('slope') === '1';
 // Slope bands (degrees). Steepness only: not avalanche risk, and gentler slopes are not 'safe'.
 const SLOPE_BANDS = [[45, [155, 47, 174, 175]], [40, [226, 30, 40, 160]], [35, [255, 140, 0, 150]], [30, [255, 214, 0, 140]]];
-function contourColor() { return mode === 'terrain' ? '#6b3410' : '#fffdf5'; }
+function contourColor() { return mode === 'terrain' ? '#9a5a22' : '#fffdf5'; }
+function indexColor() { return mode === 'terrain' ? '#5c2e08' : '#fffdf5'; }
 function casingColor() { return mode === 'terrain' ? '#ffffff' : '#1a1206'; }
 function buildStyle() {
   return {
@@ -81,7 +82,7 @@ function buildStyle() {
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#f3f1ea' } },
       { id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 0 } },
-      { id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-fade-duration': 0 } },
+      { id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-fade-duration': 0, 'raster-saturation': -1, 'raster-brightness-min': 0.5, 'raster-contrast': -0.1, 'raster-opacity': 0.7 } },
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.45, 'raster-fade-duration': 0 } },
       { id: 'slope', type: 'raster', source: 'slope', minzoom: 13, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } },
       { id: 'area-outline', type: 'line', source: 'areas', paint: { 'line-color': '#00e5ff', 'line-width': 1.5, 'line-dasharray': [3, 3], 'line-opacity': 0.8 } },
@@ -164,7 +165,7 @@ function applyMode() {
   const showContours = mode !== 'satellite';
   map.setLayoutProperty('photo', 'visibility', sat ? 'visible' : 'none');
   map.setLayoutProperty('hillshade', 'visibility', sat ? 'none' : 'visible');
-  map.setLayoutProperty('relief', 'visibility', sat ? 'none' : 'visible');
+  map.setLayoutProperty('relief', 'visibility', 'none');  // colour-by-elevation tint retired for the pale topo look (tiles stay stored)
   for (const id of ['contour-casing', 'contour-minor', 'contour-index', 'contour-label']) map.setLayoutProperty(id, 'visibility', showContours ? 'visible' : 'none');
   for (const id of OSM_LAYERS) map.setLayoutProperty(id, 'visibility', showOsm ? 'visible' : 'none');
   document.getElementById('btn-osm').classList.toggle('on', showOsm);
@@ -184,11 +185,11 @@ function applyMode() {
   map.setPaintProperty('osm-lift-label', 'text-halo-color', showSlope ? '#ffffff' : '#ffe14d');
   const op = mode === 'blend' ? contourOpacity / 100 : 1;
   map.setPaintProperty('contour-minor', 'line-color', contourColor());
-  map.setPaintProperty('contour-index', 'line-color', contourColor());
+  map.setPaintProperty('contour-index', 'line-color', indexColor());
   const terr = mode === 'terrain';
   map.setPaintProperty('contour-casing', 'line-color', casingColor());
-  map.setPaintProperty('contour-casing', 'line-opacity', op * (terr ? 0.35 : 0.6));
-  map.setPaintProperty('contour-minor', 'line-opacity', op * (terr ? 0.7 : 0.8));
+  map.setPaintProperty('contour-casing', 'line-opacity', op * (terr ? 0.55 : 0.6));
+  map.setPaintProperty('contour-minor', 'line-opacity', op * (terr ? 0.85 : 0.8));
   map.setPaintProperty('contour-index', 'line-opacity', op);
   map.setPaintProperty('contour-label', 'text-opacity', op);
   document.querySelectorAll('#layerseg button').forEach(b => b.classList.toggle('on', b.dataset.layer === mode));

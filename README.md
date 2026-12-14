@@ -28,7 +28,7 @@ drawing. Install it from Safari to the Home Screen. No App Store and no Mac need
 | Layer | Source | Max zoom stored | Drawn to |
 |---|---|---|---|
 | **Satellite** | GSI `seamlessphoto` aerial photo | 18 (source max) | 20 (overzoomed) |
-| **Terrain** | GSI `hillshademap` (to 16) + `relief` colour elevation (to 15) + contours | 16 / 15 (source max) | 20 |
+| **Terrain** | Pale topo: GSI `hillshademap` (to 16) in grey, darkest shading lifted to mid-grey, on an off-white base, + brown contours (darker, thicker every 50 m). The `relief` colour tint (to 15) is still downloaded but no longer shown | 16 / 15 (source max) | 20 |
 | **Blend** | Satellite + contours (near-white with a thin dark edge), opacity slider (default 85%) | 18 | 20 |
 | Contours | Built here from GSI DEM5A (5 m laser), with DEM5B, DEM5C and DEM10B filling any gaps | vector z15 | 20, always sharp |
 | Lifts & runs (toggle, on any layer) | OpenStreetMap, Geofabrik Chubu extract (ODbL), processed at build time | vector | 20 |
@@ -219,7 +219,7 @@ tiles are kept.
 ## Using it
 
 - **Resort switcher** (top left) jumps to any of the 13 resorts.
-- **Layers** (top right) opens a sheet with the base map (**Satellite / Terrain / Blend**), the contour slider and switches for Lifts & runs, Guide notes and Slope angle. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain.
+- **Layers** (top right) opens a sheet with the base map (**Satellite / Terrain / Blend**), the contour slider and switches for Lifts & runs, Guide notes and Slope angle. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain's pale topo base, with darker 50 m index lines.
 - **Lifts & runs** overlays OSM lifts (yellow with end-station dots, named) and runs coloured by OSM difficulty with a white outline: green easy, red intermediate, black advanced/expert/freeride, grey when OSM has no difficulty. Ski roads and cat tracks are dashed: OSM `piste:type=connection` (dark; only one is mapped in these areas) and easy runs whose name says road (林道, 迂回路, ロード, Road, Traverse, Connection; green). Most ski roads here are mapped as plain easy runs, so many stay solid. Names use English where OSM has it, otherwise Japanese. OSM difficulty in Japan is patchy. It works on every layer.
 - A slim navy **Japan Ski Maps** header (one 44 px row below the status bar) holds the resort picker. The map starts below it and runs to the bottom edge of the screen; Layers and North sit just under the header, and the bottom controls sit just above the home indicator.
 - Every button has a short label under its icon. **Me** centres on you and follows until you pan.
