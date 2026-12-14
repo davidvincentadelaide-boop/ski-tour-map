@@ -8,7 +8,7 @@ Independent check: share of each resort's GSI lift and ropeway length (governmen
 | Hakuba Norikura | Hakuba Norikura Onsen Ski Resort (way/546849385) | 6.8 | 100% | matches |  |
 | Tsugaike | Tsugaike Kogen (way/773558920) | 22.9 | 95% | lifts reach 593 m further north | 2 GSI lift line(s) mostly outside (around 36.7699, 137.8267) |
 | Happo One | Hakuba Happo One (way/771668333) | 16.2 | 100% | matches |  |
-| Hakuba Iwatake | Hakuba Iwatake (way/773558921) | 12.7 | 12% | lifts reach 1087 m further north | 35 GSI lift line(s) mostly outside (around 36.7234, 137.8479) |
+| Hakuba Iwatake | Hakuba Iwatake (way/773558921) | 12.7 | 87% | matches | 4 GSI lift line(s) mostly outside (around 36.7187, 137.8525) |
 | Hakuba 47 | Hakuba 47 (way/771665619) | 4.3 | 100% | matches |  |
 | Goryu | Hakuba Goryu (way/771665618) | 8.6 | 100% | matches |  |
 | Madarao | Madarao Kogen Mountain Resort (way/997044732) | 6.1 | 100% | matches |  |

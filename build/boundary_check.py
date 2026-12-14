@@ -21,7 +21,7 @@ from osm import OUTLINE_KEY
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def metres(g, lat0):
+def metres(g, lat0):  # noqa
     k = math.cos(math.radians(lat0))
     return transform(lambda x, y, z=None: (x * 111320 * k, y * 110540), g)
 
