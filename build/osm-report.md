@@ -1,4 +1,4 @@
-Source: Geofabrik extract https://download.geofabrik.de/asia/japan/chubu-latest.osm.pbf (file date 2026-12-13)
+Source: Geofabrik extract https://download.geofabrik.de/asia/japan/chubu-latest.osm.pbf (file date 2026-12-14)
 
 | Resort | Area | OSM lifts | OSM runs | Easy / Int. / Adv. / Unknown | Named runs | GSI lift lines | Coverage |
 |---|---|---:|---:|---|---:|---:|---|
