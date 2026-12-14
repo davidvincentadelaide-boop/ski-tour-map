@@ -6,21 +6,36 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ski Map">
+<meta name="apple-mobile-web-app-title" content="Japan Ski Maps">
 <meta name="theme-color" content="#0b2545">
-<title>Ski Tour Map</title>
+<title>Japan Ski Maps</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214073900">
+<link rel="stylesheet" href="style.css?v=20261214080158">
 </head>
 <body>
+<script>
+/* iOS home-screen apps can report a layout height shorter than the screen, leaving a black band at the bottom.
+   In standalone mode, size the page to the real screen height instead. */
+(function () {
+  function fit() {
+    var standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    var land = innerWidth > innerHeight;
+    var full = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    var h = (standalone && full > innerHeight) ? full : innerHeight;
+    document.documentElement.style.setProperty('--appH', h + 'px');
+    window.__fit = { standalone: !!standalone, screen: screen.width + 'x' + screen.height, inner: innerWidth + 'x' + innerHeight, used: h };
+  }
+  fit(); addEventListener('resize', fit); addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+})();
+</script>
 <div id="map"></div>
 
 <!-- top bar: resort chip, layers and compass; everything else lives in the layers sheet -->
 <header id="header">
-  <span id="apptitle">Japan Ski Maps</span>
+  <span id="apptitle"><svg id="logo" viewBox="90 240 844 560" width="30" height="20" aria-hidden="true"><circle cx="668" cy="318" r="124" fill="#e03a3e"/><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#fff"/><path d="M200 660 C 330 620, 400 690, 540 650 S 740 620, 840 670" fill="none" stroke="#0b2545" stroke-width="34"/></svg>Japan Ski Maps</span>
   <select id="resort" aria-label="Resort"></select>
 </header>
 <div id="topbar">
@@ -50,6 +65,7 @@
     <div id="ro-map"></div>
     <div id="ro-cov" class="bad" hidden></div>
     <div id="ro-head"></div>
+    <div id="ro-fit" class="small"></div>
     <div id="ro-awake" class="bad" hidden>Screen kept on: uses more battery</div>
     </div>
   </div>
@@ -74,7 +90,7 @@
 <!-- first screen: disclaimer -->
 <div id="intro" class="modal">
   <div class="card">
-    <h1>Ski Tour Map</h1>
+    <h1>Japan Ski Maps</h1>
     <p class="warn"><strong>This is a map, not a safety tool.</strong> It shows no avalanche ratings, snowpack, hazard or route advice, and nothing on it means a slope is safe.</p>
     <ul>
       <li>Contour lines are computer-generated from GSI elevation data and can be wrong.</li>
@@ -164,12 +180,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214073900"></script>
+<script src="app.js?v=20261214080158"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214073900';
+  var V = '20261214080158';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

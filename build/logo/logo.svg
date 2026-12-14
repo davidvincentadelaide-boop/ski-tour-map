@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Japan Ski Maps logo: white peak with navy contour lines, red sun, navy field -->
+  <rect width="1024" height="1024" fill="#0b2545"/>
+  <g id="art">
+    <circle cx="668" cy="318" r="124" fill="#e03a3e"/>
+    <clipPath id="mtn"><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z"/></clipPath>
+    <path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#ffffff"/>
+    <g clip-path="url(#mtn)" fill="none" stroke="#0b2545" stroke-width="26" stroke-linecap="round">
+      <path d="M90 560 C 230 520, 330 600, 470 560 S 700 500, 940 560"/>
+      <path d="M90 660 C 250 620, 360 700, 520 650 S 760 610, 940 660"/>
+      <path d="M300 460 C 360 440, 420 470, 480 450"/>
+    </g>
+    <rect x="128" y="772" width="768" height="0" fill="#fff"/>
+  </g>
+</svg>

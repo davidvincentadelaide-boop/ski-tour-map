@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214073900';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214080158';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -799,7 +799,7 @@ async function init() {
   document.getElementById('btn-awake').onclick = () => setAwake(!awake);
   document.getElementById('btn-share').onclick = openShare;
   const ro = document.getElementById('readout');
-  ro.onclick = () => { const m = document.getElementById('ro-more'); m.hidden = !m.hidden; ro.setAttribute('aria-expanded', String(!m.hidden)); };
+  ro.onclick = () => { const m = document.getElementById('ro-more'); m.hidden = !m.hidden; const f = window.__fit; if (f) document.getElementById('ro-fit').textContent = `Display: screen ${f.screen}, window ${f.inner}, using ${f.used} px tall${f.standalone ? ' (home-screen app)' : ''}`; ro.setAttribute('aria-expanded', String(!m.hidden)); };
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 

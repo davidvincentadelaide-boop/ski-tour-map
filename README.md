@@ -1,4 +1,4 @@
-# Ski Tour Map: Hakuba & Myoko (offline)
+# Japan Ski Maps: Hakuba & Myoko (offline)
 
 An installable web app for following ski-touring lines on an iPhone with **no mobile data**.
 Aerial photos, shaded terrain and **vector contour lines (10 m, bold 50 m index lines with
@@ -207,9 +207,9 @@ Do this **at home or the hotel on wifi**, before you head into the mountains.
 
 1. Open the site URL in **Safari** (not Chrome, and not an in-app browser).
 2. Tap **Share** (square with an up arrow) → **Add to Home Screen** → **Add**.
-3. Open **Ski Map** from the Home Screen (not from Safari: a Home Screen app keeps its own storage).
+3. Open **Japan Ski Maps** from the Home Screen (not from Safari: a Home Screen app keeps its own storage).
 4. Read the first screen and tap **I understand, start GPS**. Allow **location** ("While Using the App"). When asked about motion and orientation, allow it too: that turns on the compass heading cone.
-5. In iPhone **Settings → Privacy & Security → Location Services → Safari Websites** (or the Ski Map app entry), make sure **Precise Location** is on.
+5. In iPhone **Settings → Privacy & Security → Location Services → Safari Websites** (or the Japan Ski Maps app entry), make sure **Precise Location** is on.
 6. Tap **Offline** (bottom of the right-hand strip). Tick the areas you want, tap **Download selected**, and keep the app open with the screen on (the app asks iOS to keep the screen awake while downloading). Wait until every ticked area shows **Fully stored ✓**. If any shows **MISSING**, tap **Download / resume** again.
 7. **Test before you go:** turn on **Airplane Mode** (wifi off too), force-quit the app, reopen it, and check that Satellite, Terrain, Blend and Lifts & runs all draw at your resort. Then walk outside: the blue dot should move.
 
@@ -285,3 +285,18 @@ stylesheet or script. (Before build 20261214, an older worker could do exactly t
 icon shapes, no Layers or North button and no two-finger rotate.) As a safety net, `index.html` checks
 that the stylesheet and script it got carry its own build number; if not, and the phone is online, it
 removes the service worker and reloads once. Stored map tiles are kept.
+
+## Name, logo and icon
+
+The app is called **Japan Ski Maps**. The logo (`build/logo/logo.svg`, rendered by `build/logo/render.js`) is a
+white peak with navy contour lines and a red sun on navy; it is the home-screen icon (`icons/apple-touch-icon.png`
+180 px, `icon-192/512.png`, plus `maskable-192/512.png` with the art inset for Android's round masks) and sits
+small in the header. iOS keeps the name and icon from when the app was added: to see the new ones, delete the
+Home Screen icon and add it again from Safari. On iOS that also deletes the app's stored data (offline map areas,
+saved lines), so do it on wifi and download the areas again afterwards.
+
+## Full-screen height on iPhone
+
+Some iOS versions give a Home Screen app a layout height shorter than the screen, which left a black band at
+the bottom. An inline script in `index.html` sizes the page to the screen height in Home Screen mode (and
+leaves Safari alone); tap the readout to see "Display: screen …, window …, using … px".
