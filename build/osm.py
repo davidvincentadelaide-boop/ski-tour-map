@@ -41,6 +41,7 @@ def overpass(area, refresh=False):
 (
   way["aerialway"]({bb});
   way["piste:type"="downhill"]({bb});
+  way["piste:type"="connection"]({bb});
   relation["piste:type"="downhill"]({bb});
 );
 out tags geom;"""
@@ -85,7 +86,7 @@ def geofabrik_elements(bboxes, refresh=False):
     class Ways(osmium.SimpleHandler):
         def __init__(self, need): super().__init__(); self.need = need; self.out = []; self.geom = {}
         def way(self, w):
-            tagged = "aerialway" in w.tags or w.tags.get("piste:type") == "downhill"
+            tagged = "aerialway" in w.tags or w.tags.get("piste:type") in ("downhill", "connection")
             if not tagged and w.id not in self.need: return
             try: g = [{"lon": n.location.lon, "lat": n.location.lat} for n in w.nodes]
             except osmium.InvalidLocationError: return
@@ -128,6 +129,10 @@ def features(js, outline):
             if not g.is_valid: g = g.buffer(0)
             props = {"kind": "run_area" if is_area else "run", "difficulty": DIFF.get(t.get("piste:difficulty", ""), "unknown"),
                      "osm_difficulty": t.get("piste:difficulty", ""), "name": name_of(t), "grooming": t.get("piste:grooming", "")}
+        elif t.get("piste:type") == "connection" and el["type"] == "way":
+            # ski roads / cat tracks linking runs and lifts: drawn dashed in the app
+            g = LineString(geoms[0])
+            props = {"kind": "connection", "name": name_of(t)}
         else:
             continue
         if not g.intersects(outline): continue
