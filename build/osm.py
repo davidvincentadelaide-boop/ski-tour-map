@@ -8,14 +8,17 @@ connections from the original build environment.)
 For each download area in app/data/areas.json: aerialway ways and piste:type=downhill
 ways/relations inside the area's bounding box, clipped to the area outline,
 written to app/data/osm/<area>.geojson and added to that area's offline bundle (manifest 'files').
-Also counts lifts and runs per resort and flags thin coverage. Writes build/osm-report.md.
+Also ski-area polygons (landuse=winter_sports, closed ways and multipolygon relations), drawn as an
+optional "approximate ski area" outline. Counts lifts and runs per resort, flags thin coverage, and checks
+how well each ski-area outline fits the lifts and runs. Writes build/osm-report.md.
 
 Data (c) OpenStreetMap contributors, available under the Open Database License (ODbL 1.0).
 Usage: python3 build/osm.py [--refresh] [--overpass]
 """
 import json, os, sys, time, urllib.parse, urllib.request
 from shapely.geometry import shape, LineString, Polygon, MultiLineString, box, mapping
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, unary_union, transform
+import math
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "build", "cache", "overpass")
@@ -94,9 +97,23 @@ def geofabrik_elements(bboxes, refresh=False):
             if w.id in self.need: self.geom[w.id] = g
             if tagged: self.out.append({"type": "way", "id": w.id, "tags": dict(w.tags), "geometry": g})
 
+    class Areas(osmium.SimpleHandler):
+        # landuse=winter_sports as closed ways or multipolygon relations, assembled by osmium
+        def __init__(self): super().__init__(); self.out = []; self.wkb = osmium.geom.WKBFactory()
+        def area(self, a):
+            if a.tags.get("landuse") != "winter_sports": return
+            try: g = wkb.loads(self.wkb.create_multipolygon(a), hex=True)
+            except Exception: return
+            w, s, e, n = g.bounds
+            if not any(w < E and e > W and s < N and n > S for W, S, E, N in bboxes): return
+            src = f"way/{a.orig_id()}" if a.from_way() else f"relation/{a.orig_id()}"
+            self.out.append({"type": "ski_area", "id": src, "tags": dict(a.tags), "geom": g})
+    import osmium.geom
+    from shapely import wkb
+    ah = Areas(); ah.apply_file(pbf, locations=True, idx="flex_mem")
     rh = Rels(); rh.apply_file(pbf)
     wh = Ways(rh.member_ways); wh.apply_file(pbf, locations=True, idx="flex_mem")
-    els = list(wh.out)
+    els = list(wh.out) + ah.out
     for r in rh.rels:
         mem = [{"type": "way", "geometry": wh.geom[i]} for i in r["ways"] if i in wh.geom]
         if mem: els.append({"type": "relation", "id": r["id"], "tags": r["tags"], "members": mem})
@@ -112,6 +129,13 @@ def features(js, outline):
     feats = []
     for el in js.get("elements", []):
         t = el.get("tags", {})
+        if el["type"] == "ski_area":
+            g = el["geom"]
+            if not g.intersects(outline): continue
+            g = g.intersection(outline)
+            if g.is_empty: continue
+            feats.append({"type": "Feature", "properties": {"kind": "ski_area", "name": name_of(t), "osm_id": el["id"]}, "geometry": mapping(g)})
+            continue
         if el["type"] == "way":
             geoms = [[(p["lon"], p["lat"]) for p in el.get("geometry", [])]]
         else:  # piste route relation: use member way geometries
@@ -163,6 +187,35 @@ def resort_stats(r, feats, gsi_lines):
             "gsi_lift_lines": gsi_n, "thin": bool(reasons), "thin_reasons": reasons}
 
 
+def _metres(g, lat0):
+    k = 111320.0
+    return transform(lambda x, y, z=None: (x * k * math.cos(math.radians(lat0)), y * 110574.0), g)
+
+
+def ski_area_fit(r, feats, skiareas):
+    """How well the OSM ski-area outline(s) fit this resort's OSM lifts and runs."""
+    s_, w, n_, e = r["lift_bbox"]
+    zone = box(w, s_, e, n_); lat0 = (s_ + n_) / 2
+    polys = [el["geom"] for el in skiareas if el["geom"].intersects(zone)]
+    if not polys: return {"found": False, "flag": "MISSING: no landuse=winter_sports outline in OSM"}
+    U = _metres(unary_union(polys), lat0)
+    lifts = [_metres(shape(f["geometry"]), lat0) for f in feats if f["properties"]["kind"] == "lift" and shape(f["geometry"]).intersects(zone)]
+    runs = [_metres(shape(f["geometry"]), lat0) for f in feats if f["properties"]["kind"] in ("run", "run_area") and shape(f["geometry"]).intersects(zone)]
+    Ub = U.buffer(30)   # 30 m tolerance for lines drawn along the edge
+    share = lambda gs: (sum(g.intersection(Ub).length if g.geom_type != "Polygon" else g.intersection(Ub).area for g in gs) /
+                        max(1e-9, sum(g.length if g.geom_type != "Polygon" else g.area for g in gs))) if gs else None
+    lin, rin = share(lifts), share(runs)
+    hull = unary_union(lifts + runs).convex_hull.buffer(150) if (lifts or runs) else None
+    extra = (U.difference(hull).area / U.area) if hull is not None and U.area else None
+    flags = []
+    if lin is not None and lin < 0.9: flags.append(f"{round((1 - lin) * 100)}% of lift length outside")
+    if rin is not None and rin < 0.85: flags.append(f"{round((1 - rin) * 100)}% of run length outside")
+    if extra is not None and extra > 0.25: flags.append(f"{round(extra * 100)}% of the outline is away from any lift or run (base area, car parks or neighbouring resort?)")
+    return {"found": True, "polygons": len(polys), "area_km2": round(U.area / 1e6, 2), "lifts_inside": None if lin is None else round(lin, 2),
+            "runs_inside": None if rin is None else round(rin, 2), "outline_away_from_lifts_runs": None if extra is None else round(extra, 2),
+            "flag": "ROUGH: " + "; ".join(flags) if flags else "good fit"}
+
+
 def main(refresh=False, use_overpass=False):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from build import lifts_in_bbox
@@ -178,6 +231,8 @@ def main(refresh=False, use_overpass=False):
     print("OSM source:", source, flush=True)
     rows = ["| Resort | Area | OSM lifts | OSM runs | Easy / Int. / Adv. / Unknown | Named runs | GSI lift lines | Coverage |",
             "|---|---|---:|---:|---|---:|---:|---|"]
+    fitrows = ["| Resort | Outline | Polygons | km² | Lift length inside | Run length inside | Outline away from lifts/runs | Fit |",
+               "|---|---|---:|---:|---:|---:|---:|---|"]
     for a in man["areas"]:
         outline = shape(a["outline"])
         js = overpass(a, refresh) if use_overpass else {"elements": allels}
@@ -194,10 +249,19 @@ def main(refresh=False, use_overpass=False):
             st = resort_stats(cfg[r["id"]], feats, lifts_in_bbox(cfg[r["id"]]["lift_bbox"]))
             r["osm"] = st
             b = st["runs_by_difficulty"]
+            fit = ski_area_fit(cfg[r["id"]], feats, [el for el in allels if el["type"] == "ski_area"]) if not use_overpass else {"found": False, "flag": "not built (Overpass path)"}
+            st["ski_area"] = fit
+            fitrows.append(f"| {r['name']} | {'yes' if fit['found'] else 'no'} | {fit.get('polygons', '')} | {fit.get('area_km2', '')} | "
+                           f"{'' if fit.get('lifts_inside') is None else round(fit['lifts_inside'] * 100)}{'%' if fit.get('lifts_inside') is not None else ''} | "
+                           f"{'' if fit.get('runs_inside') is None else round(fit['runs_inside'] * 100)}{'%' if fit.get('runs_inside') is not None else ''} | "
+                           f"{'' if fit.get('outline_away_from_lifts_runs') is None else round(fit['outline_away_from_lifts_runs'] * 100)}{'%' if fit.get('outline_away_from_lifts_runs') is not None else ''} | {fit['flag']} |")
             rows.append(f"| {r['name']} | {a['name']} | {st['lifts']} | {st['runs']} | {b['easy']} / {b['intermediate']} / {b['advanced']} / {b['unknown']} | "
                         f"{st['named_runs']} | {st['gsi_lift_lines']} | {'THIN: ' + '; '.join(st['thin_reasons']) if st['thin'] else 'ok'} |")
     json.dump(man, open(mpath, "w"), separators=(",", ":"))
-    open(os.path.join(ROOT, "build", "osm-report.md"), "w").write(f"Source: {source}\n\n" + "\n".join(rows) + "\n")
+    open(os.path.join(ROOT, "build", "osm-report.md"), "w").write(f"Source: {source}\n\n" + "\n".join(rows) + "\n\n"
+        "## Ski area outlines (landuse=winter_sports)\n\nApproximate ski area from OpenStreetMap, not the patrolled boundary. "
+        "Inside = within 30 m of the outline. 'Away from lifts/runs' = share of the outline more than 150 m from the hull of the resort's lifts and runs.\n\n"
+        + "\n".join(fitrows) + "\n")
     print("\n".join(rows))
 
 
