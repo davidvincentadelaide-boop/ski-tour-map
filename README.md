@@ -227,7 +227,7 @@ tiles are kept.
 
 ## Using it
 
-- **Resort switcher** (top left) jumps to any of the 13 resorts.
+- **Resort switcher** (top left) jumps to any of the 15 resorts.
 - **Layers** (top right) opens a sheet with the base map (**Satellite / Terrain / Blend**), the contour slider and switches for Lifts & runs, Guide notes and Slope angle. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain's pale topo base, with darker 50 m index lines.
 - **Ski area outline** (Layers sheet, on by default; switching it off is remembered) draws OSM `landuse=winter_sports` polygons as a navy dotted line: an *approximate ski area, not the patrolled boundary*. Inside the line does not mean in bounds. The first screen says so every time the app opens. Fit per resort is in `build/osm-report.md` ("Ski area outlines").
 - **Gates** from the guide notes have their own orange gate sign and "GATE:" label, shown from zoom 11 whenever Guide notes are on, ahead of other labels.
@@ -238,6 +238,12 @@ tiles are kept.
 - The readout shows position, **± accuracy in metres** (amber above 30 m), GPS altitude, and the **map elevation** under the dot from the stored GSI DEM.
 - **✎ Lines:** *Import GPX* (tracks, routes, or waypoints in order) or *Draw a line* (tap points, Undo, Save). Lines are saved on the phone, work offline, and show on every layer.
 - A **red bar** at the top warns if any downloaded or ticked area has missing tiles.
+- **Help** (right column, under North) opens a one-page *How to use*: before you leave home, on the hill, limits, and what the official trail maps mark that this map doesn't.
+- **SOS** (bottom right, was Share): coordinates in large print with accuracy and fix age, call buttons for 119 (fire, ambulance, rescue) and 110 (police), the nearest resort's patrol number where the resort's own trail map prints one (Happo One: ski patrol 0261-72-3704; Suginohara: resort office emergency contact 0255-86-6211; others are shown as missing), *Text my position* and *Copy my position* (a map link for a text). Works offline.
+- **Track** (in Lines): records your position whenever the app is open, saved point by point on the phone (survives closing the app), drawn in orange, exported as GPX. iPhone gives web apps no position while the screen is locked, so the track has gaps then; a gap over 90 s starts a new segment.
+- **Battery saver** (Layers): one GPS fix every 20 s instead of continuous. **Dark map** (Layers): dimmer photo, dark Terrain with light contours, white outline dots. Neither changes button sizes. Savings not measured [?]: screen brightness matters most.
+- **Self-check** (Offline panel): reads every stored file for each downloaded area (tiles, lifts, runs, outlines; a sample of tiles is opened to make sure it reads back), checks the app itself is stored and whether storage is persistent, and lists anything missing per area. A one-tap airplane-mode test.
+- If the phone runs out of storage during a download, the download stops and says so, rather than retrying.
 
 ## Rebuilding / adding a resort
 
@@ -267,6 +273,11 @@ download.
 the app's own storage panel. It then **stops the web server and switches the browser offline**,
 reloads, checks every layer at the worked-example point from zoom 13 to 20, moves the GPS, and
 reads the storage panel. Screenshots and `results.json` go to `test/out/`.
+
+`node test/desk-test.js` simulates the trip's likely failures at iPhone 14 size: no signal at all,
+self-check, a fake GPS walk down the longest named run with track recording, a cold start after a
+simulated week unused (browser closed, reopened offline with the clock 7 days ahead), a weak signal
+(connections that never answer) and a phone that runs out of storage mid-download.
 
 ## Known limits
 

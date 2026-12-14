@@ -1,0 +1,40 @@
+{
+ "download": {
+  "minutes": 2.5
+ },
+ "selfCheckOffline": [
+  "App: stored ✓",
+  "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
+  "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,871 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines"
+ ],
+ "walk": {
+  "run": "パノラマ林道",
+  "fixes": 50,
+  "markerMoves": 49,
+  "distinctElevations": 48,
+  "trackPoints": 50,
+  "coverage": "1,010 m · ±7 m · ● REC"
+ },
+ "coldStartAfterWeek": {
+  "opened": true,
+  "seconds": 2.033,
+  "dateInPage": "Mon Dec 21 2026",
+  "trackKept": 50,
+  "selfCheck": [
+   "App: stored ✓",
+   "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
+   "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,871 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines"
+  ],
+  "liftsOnScreen": 30
+ },
+ "weakSignal": {
+  "opened": true,
+  "seconds": 4.999
+ },
+ "lowStorage": {
+  "status": "Phone storage is full, so Madarao & Tangram is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.",
+  "state": "MISSING 1,954 of 1,979 tiles",
+  "warnBar": "⚠ Offline map incomplete. Madarao & Tangram: 1,954 tiles missing",
+  "pageErrors": []
+ }
+}

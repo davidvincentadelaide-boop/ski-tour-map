@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214123923';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214200000';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -19,10 +19,11 @@ const idb = (() => {
   let dbp;
   function open() {
     if (!dbp) dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('skimap', 1);
-      r.onupgradeneeded = () => {
-        r.result.createObjectStore('lines', { keyPath: 'id' });
-        r.result.createObjectStore('areas', { keyPath: 'id' });
+      const r = indexedDB.open('skimap', 2);
+      r.onupgradeneeded = (e) => {
+        const db = r.result;
+        if (e.oldVersion < 1) { db.createObjectStore('lines', { keyPath: 'id' }); db.createObjectStore('areas', { keyPath: 'id' }); }
+        if (e.oldVersion < 2) db.createObjectStore('trackpts', { autoIncrement: true });   // recorded track, one point per record
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -41,6 +42,8 @@ const idb = (() => {
     get: (store, id) => tx(store, s => s.get(id)),
     put: (store, v) => tx(store, s => s.put(v), 'readwrite'),
     del: (store, id) => tx(store, s => s.delete(id), 'readwrite'),
+    add: (store, v) => tx(store, s => s.add(v), 'readwrite'),
+    clear: (store) => tx(store, s => s.clear(), 'readwrite'),
   };
 })();
 
@@ -62,9 +65,11 @@ const GUIDE_TAG = { zone: 'Zone', gate: 'Gate', nogo: 'No-go', info: 'Info', beg
 let showSlope = LS.getItem('slope') === '1';
 // Slope bands (degrees). Steepness only: not avalanche risk, and gentler slopes are not 'safe'.
 const SLOPE_BANDS = [[45, [155, 47, 174, 175]], [40, [226, 30, 40, 160]], [35, [255, 140, 0, 150]], [30, [255, 214, 0, 140]]];
-function contourColor() { return mode === 'terrain' ? '#9a5a22' : '#fffdf5'; }
-function indexColor() { return mode === 'terrain' ? '#5c2e08' : '#fffdf5'; }
-function casingColor() { return mode === 'terrain' ? '#ffffff' : '#1a1206'; }
+let darkMap = LS.getItem('dark') === '1', batterySaver = LS.getItem('saver') === '1';
+const lightTopo = () => mode === 'terrain' && !darkMap;   // dark map draws Terrain dark, with light contours
+function contourColor() { return lightTopo() ? '#9a5a22' : '#fffdf5'; }
+function indexColor() { return lightTopo() ? '#5c2e08' : '#fffdf5'; }
+function casingColor() { return lightTopo() ? '#ffffff' : '#1a1206'; }
 function buildStyle() {
   return {
     version: 8,
@@ -79,6 +84,7 @@ function buildStyle() {
       osm: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       guide: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       lines: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      track: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       draft: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       acc: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
@@ -162,6 +168,8 @@ function buildStyle() {
       { id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': '#1a73e8', 'line-width': 1.2, 'line-opacity': 0.7 } },
       { id: 'lines-casing', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6.5 } },
       { id: 'lines', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['coalesce', ['get', 'color'], '#e6007e'], 'line-width': 3.5 } },
+      { id: 'track-casing', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5.5, 'line-opacity': 0.9 } },
+      { id: 'track', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff6a00', 'line-width': 3 } },
       { id: 'draft-line', type: 'line', source: 'draft', paint: { 'line-color': '#e6007e', 'line-width': 3, 'line-dasharray': [2, 1] } },
       { id: 'draft-pts', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': '#e6007e', 'circle-stroke-width': 2 } },
     ],
@@ -212,6 +220,16 @@ function applyMode() {
   document.querySelectorAll('#layerseg button').forEach(b => b.classList.toggle('on', b.dataset.layer === mode));
   document.getElementById('blendrow').style.display = mode === 'blend' ? 'flex' : 'none';
   LS.setItem('mode', mode);
+  // Dark map: dimmer pixels use less power on iPhone OLED screens; also easier on the eyes at dusk.
+  map.setPaintProperty('bg', 'background-color', darkMap ? '#1b1f24' : '#f3f1ea');
+  map.setPaintProperty('photo', 'raster-brightness-max', darkMap ? 0.5 : 1);
+  map.setPaintProperty('hillshade', 'raster-brightness-min', darkMap ? 0 : 0.5);
+  map.setPaintProperty('hillshade', 'raster-brightness-max', darkMap ? 0.4 : 1);
+  map.setPaintProperty('hillshade', 'raster-opacity', darkMap ? 1 : 0.7);
+  map.setPaintProperty('skiarea-line', 'line-color', darkMap ? '#ffffff' : '#0b2545');   // navy dots vanish on the dark map
+  map.setPaintProperty('skiarea-casing', 'line-color', darkMap ? '#0b2545' : '#ffffff');
+  document.getElementById('btn-dark').classList.toggle('on', darkMap); LS.setItem('dark', darkMap ? '1' : '0');
+  document.getElementById('btn-saver').classList.toggle('on', batterySaver); LS.setItem('saver', batterySaver ? '1' : '0');
 }
 
 /* ------------------------------------------------------------ tile lists */
@@ -288,7 +306,10 @@ async function downloadAreas(ids) {
                 // The source has no tile here (e.g. outside DEM5A coverage). Store an empty marker so it counts as stored.
                 await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); ok = true;
               } else { await sleep(800 * (attempt + 1)); }
-            } catch (e) { await sleep(800 * (attempt + 1)); }
+            } catch (e) {
+              if (e && e.name === 'QuotaExceededError') { dlAbort.full = true; dlAbort.stop = true; break; }   // phone storage full: retrying won't help
+              await sleep(800 * (attempt + 1));
+            }
           }
           if (ok) st.present++; else failed++;
           if ((st.present & 31) === 0) { updateAreaRow(area); }
@@ -299,6 +320,7 @@ async function downloadAreas(ids) {
       rec.downloaded = true; await idb.put('areas', rec);
       loadOsm();
       const ks2 = await cacheKeySet(); await checkArea(area, ks2);
+      if (dlAbort.full) { setStatus(`Phone storage is full, so ${area.name} is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.`); break; }
       if (dlAbort.stop) break;
       if (failed) setStatus(`${area.name}: ${failed} tiles failed. Tap Download again to retry.`);
     }
@@ -460,6 +482,7 @@ function onPos(p) {
   updateHeading();
   if (follow) map.easeTo({ center: [me.lon, me.lat], duration: 300 });
   renderReadout(); lookupDem(me.lon, me.lat); checkCoverage();
+  recordFix(c, p.timestamp || Date.now());
 }
 /* Warn when the GPS point is outside every fully downloaded area (map may be blank offline). */
 let areaPolys = null, covState = null, mapEle = null, gpsErr = null;
@@ -470,9 +493,9 @@ function renderLine() {
   const age = Math.round((Date.now() - lastFixAt) / 1000);
   const acc = `<span class="${me.acc > 30 ? 'bad' : ''}">±${Math.round(me.acc)} m</span>`;
   const stale = age > 10 ? ` <span class="bad">${age}s old</span>` : '';
-  if (covState === 'out') { el.innerHTML = `<span class="bad">Outside map areas</span> · ${acc}${stale}`; return; }
+  if (covState === 'out') { el.innerHTML = `<span class="bad">Outside map areas</span> · ${acc}${stale}${tracking ? ' · <span class="rec">● REC</span>' : ''}`; return; }
   const ele = mapEle != null ? `${Math.round(mapEle).toLocaleString()} m` : 'Elevation n/a';
-  el.innerHTML = `${ele} · ${acc}${stale}${covState === 'partial' ? ' · <span class="bad">not downloaded</span>' : ''}`;
+  el.innerHTML = `${ele} · ${acc}${stale}${covState === 'partial' ? ' · <span class="bad">not downloaded</span>' : ''}${tracking ? ' · <span class="rec">● REC</span>' : ''}`;
 }
 function inRing(pt, ring) {
   let ins = false;
@@ -519,9 +542,20 @@ function renderReadout() {
 }
 setInterval(() => { if (me) { renderReadout(); if (Date.now() - lastFixAt > 30000 && meMarker) meMarker.getElement().classList.add('stale'); } }, 2000);
 
+let gpsWatch = null, gpsTimer = null, gpsStarted = false;
+const SAVER_MS = 20000;
 function startGps() {
   if (!('geolocation' in navigator)) { onPosErr({ message: 'not supported' }); return; }
-  navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 });
+  gpsStarted = true;
+  if (gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
+  clearInterval(gpsTimer); gpsTimer = null;
+  if (batterySaver) {
+    // Battery saver: one fix every 20 s, so the GPS can rest in between (the map and compass keep working).
+    const once = () => navigator.geolocation.getCurrentPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+    once(); gpsTimer = setInterval(once, SAVER_MS);
+  } else {
+    gpsWatch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 });
+  }
 }
 let compassOn = false, headingUp = false, lastHeadAt = 0;
 function showBearing() {
@@ -773,6 +807,85 @@ async function setAwake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (awake && document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(s => { wakeSentinel = s; }).catch(() => {}); });
 
+
+/* ------------------------------------------------------------ track while open */
+// iPhone stops giving web apps a position when the screen locks or the app is in the background,
+// so the track has gaps then. A gap over 90 s starts a new segment, so no straight line is drawn across it.
+let tracking = LS.getItem('tracking') === '1', trackPts = [], lastTrackSave = 0;
+const GAP_MS = 90000;
+function distM(a, b) { const k = Math.PI / 180, x = (b[0] - a[0]) * k * Math.cos((a[1] + b[1]) / 2 * k), y = (b[1] - a[1]) * k; return Math.sqrt(x * x + y * y) * 6371000; }
+async function loadTrack() { try { trackPts = await idb.all('trackpts'); } catch (e) { trackPts = []; } drawTrack(); }
+function trackSegments() {
+  const segs = []; let cur = null, prev = null;
+  for (const p of trackPts) { if (!prev || p.t - prev.t > GAP_MS) { cur = []; segs.push(cur); } cur.push(p); prev = p; }
+  return segs;
+}
+function trackStats() {
+  const segs = trackSegments(); let d = 0;
+  for (const sg of segs) for (let i = 1; i < sg.length; i++) d += distM([sg[i - 1].lon, sg[i - 1].lat], [sg[i].lon, sg[i].lat]);
+  return { n: trackPts.length, km: d / 1000, gaps: Math.max(0, segs.length - 1), since: trackPts[0] ? new Date(trackPts[0].t) : null };
+}
+function drawTrack() {
+  map.getSource('track')?.setData({ type: 'FeatureCollection', features: trackSegments().filter(sg => sg.length > 1).map(sg => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: sg.map(p => [p.lon, p.lat]) } })) });
+  renderTrackPanel();
+}
+async function recordFix(c, t) {
+  if (!tracking || c.accuracy > 50) return;   // skip poor fixes (e.g. first fix after unlocking)
+  const last = trackPts[trackPts.length - 1];
+  const pt = { t, lon: +c.longitude.toFixed(6), lat: +c.latitude.toFixed(6), ele: c.altitude != null ? Math.round(c.altitude) : (mapEle != null ? Math.round(mapEle) : null), acc: Math.round(c.accuracy) };
+  if (last && t - last.t < 30000 && distM([last.lon, last.lat], [pt.lon, pt.lat]) < 5) return;
+  trackPts.push(pt);
+  try { await idb.add('trackpts', pt); } catch (e) {}   // saved point by point, so closing the app loses nothing
+  if (Date.now() - lastTrackSave > 3000) { lastTrackSave = Date.now(); drawTrack(); }
+}
+function setTracking(on) {
+  tracking = on; LS.setItem('tracking', on ? '1' : '0');
+  document.getElementById('tr-toggle').classList.toggle('on', on);
+  if (on && !gpsStarted) startGps();
+  renderLine(); renderTrackPanel();
+}
+function renderTrackPanel() {
+  const el = document.getElementById('tr-stats'); if (!el) return;
+  const st = trackStats();
+  el.textContent = st.n ? `${st.n.toLocaleString()} points · ${st.km.toFixed(2)} km · since ${st.since.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${st.gaps ? ` · ${st.gaps} gap${st.gaps > 1 ? 's' : ''} (screen locked or app closed)` : ''}` : (tracking ? 'Recording: waiting for a good GPS fix…' : 'No track recorded.');
+  document.getElementById('tr-export').disabled = !st.n; document.getElementById('tr-clear').disabled = !st.n;
+}
+function trackGpx() {
+  const esc = (v) => String(v).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
+  const segs = trackSegments().map(sg => '    <trkseg>\n' + sg.map(p => `      <trkpt lat="${p.lat}" lon="${p.lon}">${p.ele != null ? `<ele>${p.ele}</ele>` : ''}<time>${new Date(p.t).toISOString()}</time></trkpt>`).join('\n') + '\n    </trkseg>').join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Japan Ski Maps" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk><name>${esc('Track ' + new Date(trackPts[0].t).toLocaleDateString())}</name>\n${segs}\n  </trk>\n</gpx>\n`;
+}
+async function exportTrack() {
+  if (!trackPts.length) return;
+  const d = new Date(trackPts[0].t), name = `track-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.gpx`;
+  const file = new File([trackGpx()], name, { type: 'application/gpx+xml' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function clearTrack() {
+  if (!confirm('Delete the recorded track from this phone? Export it first if you want to keep it.')) return;
+  await idb.clear('trackpts'); trackPts = []; drawTrack();
+}
+
+/* ------------------------------------------------------------ emergency */
+// Patrol numbers only where the resort's own trail map prints one (files in the user's "Japan 2027 / 05 Ski maps" folder).
+const RESCUE = {
+  'happo-one': { tel: '0261-72-3704', label: 'Ski patrol (Rescue Happo)', src: 'Official trail map 2025-26' },
+  'suginohara': { tel: '0255-86-6211', label: 'Ski resort office, printed as the emergency contact', src: 'Official trail map 2025-26' },
+};
+function allResorts() { return MANIFEST.areas.flatMap(a => a.resorts); }
+function nearestResort() {
+  const ref = me ? [me.lat, me.lon] : [map.getCenter().lat, map.getCenter().lng];
+  let best = null, bd = Infinity;
+  for (const r of allResorts()) { const d = distM([ref[1], ref[0]], [r.center[1], r.center[0]]); if (d < bd) { bd = d; best = r; } }
+  return best ? { r: best, km: bd / 1000 } : null;
+}
+function patrolHtml(r) {
+  const x = RESCUE[r.id];
+  return x ? `<a class="btnlink tel" href="tel:${x.tel.replace(/-/g, '')}">📞 ${x.tel}</a> <span class="small">${x.label}. Source: ${x.src}.</span>`
+           : `<span class="small bad">No patrol number on file: not printed on the official map we have. Call 110 or 119, or ask at a lift station.</span>`;
+}
+
 /* ------------------------------------------------------------ share position */
 function dms(v, pos, neg) {
   const h = v >= 0 ? pos : neg; v = Math.abs(v); const d = Math.floor(v), m = Math.floor((v - d) * 60), sec = ((v - d) * 60 - m) * 60;
@@ -780,16 +893,20 @@ function dms(v, pos, neg) {
 }
 function openShare() {
   const box = document.getElementById('sh-body'), sms = document.getElementById('sh-sms');
-  if (!me) { box.innerHTML = '<p class="big">No GPS fix yet.</p><p class="hint">Tap <b>Me</b> and wait for the blue dot, ideally with a clear view of the sky.</p>'; sms.hidden = true; show('share'); return; }
+  const nr = nearestResort();
+  document.getElementById('sh-patrol').innerHTML = nr ? `<b>Nearest resort: ${nr.r.name}</b>${me ? ` (${nr.km.toFixed(1)} km)` : ''}<br>${patrolHtml(nr.r)}` : '';
+  document.getElementById('sh-all').innerHTML = allResorts().map(r => `<li>${r.name}: ${RESCUE[r.id] ? `<a href="tel:${RESCUE[r.id].tel.replace(/-/g, '')}">${RESCUE[r.id].tel}</a> (${RESCUE[r.id].label})` : '<span class="bad">missing</span>'}</li>`).join('');
+  if (!me) { box.innerHTML = '<p class="big">No GPS fix yet.</p><p class="hint">Tap <b>Me</b> and wait for the blue dot, ideally with a clear view of the sky. You can still call below.</p>'; sms.hidden = true; document.getElementById('sh-copy').hidden = true; show('share'); return; }
   const age = Math.round((Date.now() - lastFixAt) / 1000);
   const dec = `${me.lat.toFixed(5)}, ${me.lon.toFixed(5)}`;
   const ele = document.getElementById('ro-map').textContent.replace(/ \(.*$/, '');
   box.innerHTML = `<p class="big">${dec}</p><p class="mid">${dms(me.lat, 'N', 'S')} ${dms(me.lon, 'E', 'W')}</p>
     <p class="hint">±${Math.round(me.acc)} m · fix ${age}s old · ${ele || ''}</p>`;
-  const msg = `My position: ${dec} (±${Math.round(me.acc)} m, ${new Date(lastFixAt).toLocaleTimeString()}). ${dms(me.lat, 'N', 'S')} ${dms(me.lon, 'E', 'W')}. ${ele}. Map: https://maps.google.com/?q=${me.lat.toFixed(5)},${me.lon.toFixed(5)}`;
+  const link = `https://maps.google.com/?q=${me.lat.toFixed(5)},${me.lon.toFixed(5)}`;
+  const msg = `My position: ${dec} (±${Math.round(me.acc)} m, ${new Date(lastFixAt).toLocaleTimeString()}). ${dms(me.lat, 'N', 'S')} ${dms(me.lon, 'E', 'W')}. ${ele}. Map: ${link}`;
   sms.href = 'sms:&body=' + encodeURIComponent(msg); sms.hidden = false;
-  document.getElementById('sh-copy').onclick = async () => { try { await navigator.clipboard.writeText(msg); document.getElementById('sh-copy').textContent = 'Copied ✓'; } catch (e) { prompt('Copy this:', msg); } };
-  document.getElementById('sh-copy').textContent = 'Copy';
+  const cp = document.getElementById('sh-copy'); cp.hidden = false; cp.textContent = 'Copy my position';
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(msg); cp.textContent = 'Copied ✓'; } catch (e) { prompt('Copy this:', msg); } };
   show('share');
 }
 
@@ -800,6 +917,37 @@ function openGuide() {
   show('guidebox');
 }
 document.addEventListener('click', (e) => { const a = e.target.closest('a[href="guide.html"]'); if (a) { e.preventDefault(); hide('sources'); openGuide(); } });
+
+
+/* ------------------------------------------------------------ self-check (a one-tap airplane-mode test) */
+async function selfCheck() {
+  const out = document.getElementById('sc-out'); out.hidden = false; out.innerHTML = '<p class="small">Checking every stored file…</p>';
+  const tiles = await caches.open(TILE_CACHE); const keys = await cacheKeySet();
+  const rows = [];
+  // App itself: the page, code and map engine must be stored to open with no signal.
+  const shell = (await caches.keys()).filter(k => k.startsWith('shell-'));
+  let shellOk = false; if (shell.length) { const c = await caches.open(shell[shell.length - 1]); shellOk = !!(await c.match('index.html')) && !!(await c.match('vendor/maplibre-gl.js')); }
+  rows.push(`<li class="${shellOk ? 'ok' : 'bad'}">App: ${shellOk ? 'stored ✓' : 'NOT stored: open the app once on wifi'}</li>`);
+  let persisted = false; try { persisted = await navigator.storage?.persisted?.(); } catch (e) {}
+  rows.push(`<li class="${persisted ? 'ok' : 'warn'}">Persistent storage: ${persisted ? 'granted ✓' : 'not granted (the phone may clear maps if it runs short of space)'}</li>`);
+  let any = false;
+  for (const a of MANIFEST.areas) {
+    const rec = await storedRecord(a.id); if (!rec.downloaded && !rec.selected) continue; any = true;
+    const urls = areaUrls(a); const missing = urls.filter(u => !keys.has(u));
+    const by = {}; for (const u of missing) { const L = Object.keys(a.layers).find(n => { const t = a.layers[n].url; return u.includes(t.split('{z}')[0].replace(/^data\//, '')); }) || (u.includes('/data/osm/') ? 'lifts & runs' : 'other'); by[L] = (by[L] || 0) + 1; }
+    // Open a sample of stored tiles to make sure they read back (not just listed).
+    const stored = urls.filter(u => keys.has(u)); let broken = 0;
+    for (let i = 0; i < Math.min(40, stored.length); i++) { const u = stored[Math.floor(i * stored.length / 40)]; try { const r = await tiles.match(u); if (!r) broken++; else if (r.headers.get('x-empty') !== '1') { const b = await r.clone().blob(); if (!b.size) broken++; } } catch (e) { broken++; } }
+    let osm = 'missing';
+    const of = (a.files || []).find(f => f.startsWith('data/osm/'));
+    if (of) { try { const r = await tiles.match(BASE + of); if (r) { const fs = (await r.json()).features; const n = k => fs.filter(f => f.properties.kind === k).length; osm = `${n('lift')} lifts, ${n('run')} runs, ${n('ski_area')} outline${n('ski_area') === 1 ? '' : 's'}`; } } catch (e) { osm = 'unreadable'; } }
+    const ok = !missing.length && !broken && osm !== 'missing' && osm !== 'unreadable';
+    const miss = Object.entries(by).map(([k, v]) => `${v.toLocaleString()} ${k}`).join(', ');
+    rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + urls.length.toLocaleString() + ' files stored ✓' : `MISSING ${missing.length.toLocaleString()} of ${urls.length.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored file(s) unreadable` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
+  }
+  if (!any) rows.push('<li class="bad">No areas downloaded yet.</li>');
+  out.innerHTML = `<ul class="sclist">${rows.join('')}</ul><p class="small">Checked ${new Date().toLocaleTimeString()}. This reads what is stored on this phone, the same files the map uses with no signal.</p>`;
+}
 
 /* ------------------------------------------------------------ UI */
 function show(id) { document.getElementById(id).hidden = false; }
@@ -854,7 +1002,7 @@ async function init() {
     c.moveTo(16, 22); c.lineTo(40, 22); c.moveTo(16, 32); c.lineTo(40, 32); c.stroke();      // bars
     map.addImage('gate-ic', c.getImageData(0, 0, S, S), { pixelRatio: 2 });
   });
-  map.on('load', () => { applyMode(); loadLines(); loadOsm(); loadGuide(); });
+  map.on('load', () => { applyMode(); loadLines(); loadOsm(); loadGuide(); loadTrack(); });
   window.__map = map;
 
   fillResorts();
@@ -871,6 +1019,13 @@ async function init() {
     showSkiArea = !showSkiArea; LS.setItem('skiareaUser', '1'); applyMode();
   };
   document.getElementById('btn-slope').onclick = () => { showSlope = !showSlope; applyMode(); };
+  document.getElementById('btn-dark').onclick = () => { darkMap = !darkMap; applyMode(); };
+  document.getElementById('btn-saver').onclick = () => { batterySaver = !batterySaver; applyMode(); if (gpsStarted) startGps(); };
+  document.getElementById('tr-toggle').onclick = () => setTracking(!tracking);
+  document.getElementById('tr-export').onclick = exportTrack;
+  document.getElementById('tr-clear').onclick = clearTrack;
+  document.getElementById('st-selfcheck').onclick = selfCheck;
+  document.getElementById('tr-toggle').classList.toggle('on', tracking);
   document.getElementById('lg-info').onclick = () => { const h = document.querySelector('#slopelegend .hint2'); h.hidden = !h.hidden; document.getElementById('lg-info').setAttribute('aria-expanded', String(!h.hidden)); };
   document.getElementById('btn-awake').onclick = () => setAwake(!awake);
   document.getElementById('btn-share').onclick = openShare;

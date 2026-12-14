@@ -3,3 +3,4 @@ __pycache__/
 node_modules/
 test/out/
 test/run.log
+test/desk-out/

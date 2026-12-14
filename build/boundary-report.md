@@ -19,3 +19,25 @@ Independent check: share of each resort's GSI lift and ropeway length (governmen
 | Ikenotaira | Ikenotaira Onsen ALPEN BLICK Ski Resort (way/937086873) | 7.4 | 100% | matches |  |
 | Suginohara | Myoko Suginohara Ski Resort (way/937086872) | 10.4 | 100% | matches |  |
 | Lotte Arai | ARAI SNOW RESORT (way/937101624) | 6.8 | 100% | matches |  |
+
+## Official trail maps (Drive: "Japan 2027 / 05 Ski maps")
+
+The Drive connector returns each map's printed text (OCR), not the picture, so no map was laid over the outlines. What follows comes from the maps' own wording. Confidence: **low** for anything about position, because trail maps are artistic panoramas, not to scale. **Medium to high** for which features exist, where the text names them.
+
+| Resort | Map | What it marks that the OSM outline does not show | Patrol / emergency number printed |
+|---|---|---|---|
+| Happo One | happo-one_2025-26.pdf | Backcountry gates, area boundary, closures | Ski patrol 0261-72-3704 |
+| Tsugaike | tsugaike-kogen_2024-25 (marked copy) | Prohibited areas; TSUGAPOW DBD powder area and gate; kids' tree run area; "Snow Resort Management Boundary"; rescue or search in no-skiing zones is charged | Patrol station marked, no number |
+| Norikura | norikura_2024-25.pdf | Backcountry gates (incl. Mt Hieda), self-responsibility area, prohibited area, tree areas | None (hotel number only) |
+| Cortina | hakuba-cortina_2023-24.pdf (two seasons old) | Several entry points (入山口), tree area, no-skiing area, Cortina–Norikura boundary line | None |
+| Hakuba 47, Goryu | hakuba-47 / hakuba-goryu 2025-26 | No readable text (image-only PDF) | Not found |
+| Madarao | madarao_2025-26.pdf | No readable text (image-only PDF) | Not found |
+| Tangram | tangram_2024-25.jpg | No-skiing areas, tree run area, separate Tangram and Madarao boundary lines | First-aid room marked, no number |
+| Akakura Kanko | akakura-kanko_no-skiing_2025-26.pdf + trail map | Separate no-skiing map: closed areas and ski area boundary; Hotel A and Champion A courses may close; ungroomed zones around Champion | Not found |
+| Akakura Onsen | akakura-onsen_2021-22 (Myoko tourism, four seasons old) | "Skiing outside the courses is prohibited" | Patrol marked, no number |
+| Suginohara | suginohara_2025-26 (marked copy) | Outside the managed area is prohibited, rescue costs charged; two powder zones of about 800 m on Super Giant | Emergency contact (resort office) 0255-86-6211 |
+| Seki Onsen | seki-onsen_2025-26_stitched.png | Backcountry course (off-course area), powder zone, "dead zones" | Not found |
+| Lotte Arai | lotte-arai_2025-26.pdf | Several "Strictly Off-Limits Zones", free-riding zone gates, off-piste advanced and expert terrain | Not found |
+| Iwatake, Ikenotaira | none in the folder | | |
+
+What changed in the app: these notes appear in the help page ("What the official trail maps mark that this map doesn't"), and the two numbers above are in the SOS sheet with their source. No outline was moved: without an overlay there is no basis for a new line, and a hand-drawn edge would look more exact than it is.
