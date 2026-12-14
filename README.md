@@ -28,7 +28,7 @@ drawing. Install it from Safari to the Home Screen. No App Store and no Mac need
 |---|---|---|---|
 | **Satellite** | GSI `seamlessphoto` aerial photo | 18 (source max) | 20 (overzoomed) |
 | **Terrain** | GSI `hillshademap` (to 16) + `relief` colour elevation (to 15) + contours | 16 / 15 (source max) | 20 |
-| **Blend** | Satellite + contours, contour opacity slider (default 50%) | 18 | 20 |
+| **Blend** | Satellite + contours (near-white with a thin dark edge), opacity slider (default 85%) | 18 | 20 |
 | Contours | Built here from GSI DEM5A (5 m laser), with DEM5B, DEM5C and DEM10B filling any gaps | vector z15 | 20, always sharp |
 | Lifts & runs (toggle, on any layer) | OpenStreetMap, Geofabrik Chubu extract (ODbL), processed at build time | vector | 20 |
 | Altitude readout | GPS altitude, plus map elevation from the stored GSI DEM tile under the GPS dot | n/a | n/a |
@@ -201,7 +201,7 @@ tiles are kept.
 ## Using it
 
 - **Resort switcher** (top left) jumps to any of the 13 resorts.
-- **Satellite / Terrain / Blend** switch the base. In Blend, the slider sets contour opacity (default 50%).
+- **Satellite / Terrain / Blend** switch the base. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain.
 - **Lifts & runs** overlays OSM lifts (thin dark lines, named) and runs coloured by OSM difficulty: green easy, red intermediate, black advanced/expert/freeride, grey dashed when OSM has no difficulty. It works on every layer.
 - **◎** centres on you and follows until you pan. **N** turns on the compass heading.
 - The readout shows position, **± accuracy in metres** (amber above 30 m), GPS altitude, and the **map elevation** under the dot from the stored GSI DEM.
@@ -245,6 +245,7 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Imagery** is GSI's latest seamless aerial photo, mostly snow-free and from mixed survey years, with visible seams between source photos. Beyond zoom 18 the photo is enlarged (blurry); contours stay sharp to zoom 20.
 - **Terrain layer** detail stops at zoom 16 (hillshade) and 15 (relief), which are GSI's own maximums. Beyond that it's enlarged, with sharp contours on top.
 - **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`). The compass may be magnetic, not true; magnetic declination here is about 8° W [?].
+- **Off-map warning.** The readout warns in orange when your GPS position is outside every fully downloaded area.
 - **GPS altitude** from the phone is less reliable than the *map elevation* line, which reads the stored DEM under the GPS dot. Both are shown.
 - **Storage.** iOS can evict website data that isn't used for a while. A Home Screen web app gets more protection, and the app asks for persistent storage, but iOS decides [?]. Open the storage panel the night before a tour: anything missing shows in red.
 - **Downloads** happen only while the app is open in front, on wifi. There's no background download on iOS.

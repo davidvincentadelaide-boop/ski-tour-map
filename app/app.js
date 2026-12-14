@@ -10,7 +10,8 @@ const LS = window.localStorage;
 let MANIFEST = null;
 let map;
 let mode = LS.getItem('mode') || 'blend';
-let contourOpacity = +(LS.getItem('opacity') ?? 50);
+if (!LS.getItem('contourStyle2')) { LS.removeItem('opacity'); LS.setItem('contourStyle2', '1'); } // new contour style: reset old 50% default
+let contourOpacity = +(LS.getItem('opacity') ?? 85);
 
 /* ------------------------------------------------------------ IndexedDB (lines + area records) */
 const idb = (() => {
@@ -50,7 +51,10 @@ let showGuide = LS.getItem('guide') === '1';
 const GUIDE_LAYERS = ['guide-pt', 'guide-label'];
 const GUIDE_COLOR = ['match', ['get', 'kind'], 'gate', '#b35c00', 'nogo', '#444444', 'info', '#6a3d9a', 'beginner', '#3d6f8f', '#2f6ea5'];
 const GUIDE_TAG = { zone: 'Zone', gate: 'Gate', nogo: 'No-go', info: 'Info', beginner: 'Beginner area' };
-function contourColor() { return mode === 'terrain' ? '#7a3d0a' : '#ff8a1c'; }
+// Contours: on the photo (Blend) a near-white line with a thin dark casing reads over dark forest,
+// bright clearings and autumn foliage alike; on Terrain, classic topo brown.
+function contourColor() { return mode === 'terrain' ? '#6b3410' : '#fffdf5'; }
+function casingColor() { return mode === 'terrain' ? '#ffffff' : '#1a1206'; }
 function buildStyle() {
   return {
     version: 8,
@@ -73,6 +77,10 @@ function buildStyle() {
       { id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-fade-duration': 0 } },
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.45, 'raster-fade-duration': 0 } },
       { id: 'area-outline', type: 'line', source: 'areas', paint: { 'line-color': '#00e5ff', 'line-width': 1.5, 'line-dasharray': [3, 3], 'line-opacity': 0.8 } },
+      { id: 'contour-casing', type: 'line', source: 'contours', 'source-layer': 'contour',
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': '#1a1206', 'line-blur': 0.5,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 12, ['match', ['get', 'idx'], 1, 2.0, 1.2], 15, ['match', ['get', 'idx'], 1, 3.0, 1.8], 18, ['match', ['get', 'idx'], 1, 4.0, 2.5], 20, ['match', ['get', 'idx'], 1, 4.8, 2.9]] } },
       { id: 'contour-minor', type: 'line', source: 'contours', 'source-layer': 'contour', filter: ['==', ['get', 'idx'], 0],
         paint: { 'line-color': '#ff8a1c', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 15, 0.8, 18, 1.3, 20, 1.6] } },
       { id: 'contour-index', type: 'line', source: 'contours', 'source-layer': 'contour', filter: ['==', ['get', 'idx'], 1],
@@ -82,7 +90,7 @@ function buildStyle() {
         layout: { 'symbol-placement': 'line', 'text-field': ['to-string', ['get', 'ele']], 'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 18, 13, 20, 15], 'symbol-spacing': 260,
           'text-max-angle': 35, 'text-keep-upright': true, 'text-padding': 2 },
-        paint: { 'text-color': '#5a2a00', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
+        paint: { 'text-color': '#1a1206', 'text-halo-color': '#fffdf5', 'text-halo-width': 1.8 } },
       // ---- OpenStreetMap lifts & runs (toggle)
       { id: 'osm-run-area', type: 'fill', source: 'osm', filter: ['==', ['get', 'kind'], 'run_area'],
         paint: { 'fill-color': RUN_COLOR, 'fill-opacity': 0.12 } },
@@ -130,7 +138,7 @@ function applyMode() {
   map.setLayoutProperty('photo', 'visibility', sat ? 'visible' : 'none');
   map.setLayoutProperty('hillshade', 'visibility', sat ? 'none' : 'visible');
   map.setLayoutProperty('relief', 'visibility', sat ? 'none' : 'visible');
-  for (const id of ['contour-minor', 'contour-index', 'contour-label']) map.setLayoutProperty(id, 'visibility', showContours ? 'visible' : 'none');
+  for (const id of ['contour-casing', 'contour-minor', 'contour-index', 'contour-label']) map.setLayoutProperty(id, 'visibility', showContours ? 'visible' : 'none');
   for (const id of OSM_LAYERS) map.setLayoutProperty(id, 'visibility', showOsm ? 'visible' : 'none');
   document.getElementById('btn-osm').classList.toggle('on', showOsm);
   for (const id of GUIDE_LAYERS) map.setLayoutProperty(id, 'visibility', showGuide ? 'visible' : 'none');
@@ -140,7 +148,10 @@ function applyMode() {
   const op = mode === 'blend' ? contourOpacity / 100 : 1;
   map.setPaintProperty('contour-minor', 'line-color', contourColor());
   map.setPaintProperty('contour-index', 'line-color', contourColor());
-  map.setPaintProperty('contour-minor', 'line-opacity', op * (mode === 'terrain' ? 0.75 : 1));
+  const terr = mode === 'terrain';
+  map.setPaintProperty('contour-casing', 'line-color', casingColor());
+  map.setPaintProperty('contour-casing', 'line-opacity', op * (terr ? 0.35 : 0.6));
+  map.setPaintProperty('contour-minor', 'line-opacity', op * (terr ? 0.7 : 0.8));
   map.setPaintProperty('contour-index', 'line-opacity', op);
   map.setPaintProperty('contour-label', 'text-opacity', op);
   document.querySelectorAll('#layerseg button').forEach(b => b.classList.toggle('on', b.dataset.layer === mode));
@@ -324,6 +335,7 @@ async function updateWarnings() {
   const w = document.getElementById('warnbar');
   w.hidden = bad.length === 0; w.textContent = bad.length ? '⚠ Offline map incomplete. ' + bad.join('; ') : '';
   document.getElementById('storage-badge').hidden = bad.length === 0;
+  checkCoverage();
 }
 
 /* ------------------------------------------------------------ OSM lifts & runs */
@@ -374,7 +386,27 @@ function onPos(p) {
   map.getSource('acc')?.setData({ type: 'FeatureCollection', features: [circlePoly(me.lon, me.lat, c.accuracy)] });
   updateHeading();
   if (follow) map.easeTo({ center: [me.lon, me.lat], duration: 300 });
-  renderReadout(); lookupDem(me.lon, me.lat);
+  renderReadout(); lookupDem(me.lon, me.lat); checkCoverage();
+}
+/* Warn when the GPS point is outside every fully downloaded area (map may be blank offline). */
+let areaPolys = null;
+function inRing(pt, ring) {
+  let ins = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+async function checkCoverage() {
+  if (!me) return;
+  if (!areaPolys) { try { areaPolys = (await (await fetch(BASE + 'data/resorts.geojson')).json()).features.filter(f => f.geometry.type === 'Polygon'); } catch (e) { return; } }
+  const pt = [me.lon, me.lat];
+  const inside = areaPolys.filter(f => inRing(pt, f.geometry.coordinates[0]));
+  const stored = inside.some(f => { const st = areaState[f.properties.id]; return st && st.total && st.present === st.total; });
+  const el = document.getElementById('ro-cov');
+  el.hidden = stored;
+  el.textContent = inside.length ? 'This area is not fully downloaded: the map may be blank offline here.' : 'You are outside the downloaded map areas: no contours or offline map here.';
 }
 function onPosErr(e) {
   document.getElementById('ro-pos').innerHTML = `<span class="bad">GPS: ${e.code === 1 ? 'permission denied. Allow Location for this app in Settings.' : e.message || 'no fix'}</span>`;

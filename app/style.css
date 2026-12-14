@@ -22,7 +22,8 @@ button:disabled { opacity: .45; }
 #storage-badge { position: absolute; top: -4px; right: -4px; background: #c62828; color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 13px; line-height: 20px; font-weight: 700; }
 
 #readout { position: absolute; left: 8px; bottom: calc(env(safe-area-inset-bottom) + 28px); background: rgba(0,0,0,.72); color: #fff; padding: 6px 10px; border-radius: 10px; font-size: 14px; font-variant-numeric: tabular-nums; max-width: 70vw; }
-#readout .bad { color: #ffb74d; }
+#readout .bad, #readout #ro-cov { color: #ffb74d; }
+#ro-cov { font-weight: 600; }
 
 #drawbar { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 100px); display: flex; gap: 6px; align-items: center; background: rgba(0,0,0,.8); color: #fff; padding: 8px; border-radius: 12px; }
 #drawbar span { flex: 1; font-size: 14px; }
@@ -68,7 +69,7 @@ button:disabled { opacity: .45; }
 .me.stale .dot { background: #888; }
 .maplibregl-ctrl-scale { font-size: 11px; }
 
-.chip { background: rgba(255,255,255,.95); padding: 8px 10px; }
+.chip { background: rgba(255,255,255,.95); padding: 8px 12px; min-height: 40px; }
 .chip.on { background: #1b1b1b; color: #fff; }
 /* keep the scale bar clear of the readout and the credits */
 .maplibregl-ctrl-bottom-left { bottom: calc(env(safe-area-inset-bottom) + 22px); }
