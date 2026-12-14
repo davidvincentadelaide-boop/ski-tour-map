@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214200000"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214201516"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -163,3 +163,24 @@ h3.sub { font-size: 15px; margin: 14px 0 4px; color: #0b2545; }
 .mapnotes { margin-top: 10px; } .mapnotes summary { font-size: 14px; color: #0b2545; min-height: 44px; display: flex; align-items: center; }
 /* Layers sheet: always leave the header and a strip of map above it (tap there to close); the sheet scrolls instead */
 .card.sheet { max-height: calc(100% - var(--sat) - var(--hdr) - 40px); }
+/* official trail map: list in the storage panel, full-screen viewer */
+.sw-ic.tmap { background: linear-gradient(160deg, transparent 46%, #d32f2f 46% 52%, transparent 52%), linear-gradient(20deg, transparent 50%, #1e9e3a 50% 56%, transparent 56%), linear-gradient(180deg, #dfe9f3 0 40%, #fff 40%); border: 1px solid #ccc; }
+.tog .chev { font-size: 26px; color: #999; width: 46px; text-align: center; flex: none; }
+.grow { flex: 1; }
+.tmrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 0; border-top: 1px solid #eee; font-size: 14px; }
+.tmrow .tmname { flex: 1 1 180px; }
+.tmrow .tmname span { display: block; font-size: 13px; }
+.tmrow .tmname .ok { color: #1b7f2a; } .tmrow .tmname .old { color: #b35c00; font-weight: 600; } .tmrow .tmname .none { color: #777; }
+.tmrow .btns { display: flex; gap: 6px; }
+#tmview { position: absolute; inset: 0; z-index: 20; background: #111; display: flex; flex-direction: column; }
+#tmview[hidden] { display: none; }
+#tm-bar { display: flex; align-items: center; gap: 8px; padding: calc(var(--sat) + 6px) calc(var(--sar) + 8px) 6px calc(var(--sal) + 8px); background: #fff; }
+#tm-bar select { flex: 1 1 auto; min-width: 0; font: inherit; font-weight: 600; padding: 8px; border-radius: 10px; border: 1px solid #ccc; background: #fff; }
+#tm-season { background: #e8f5e9; color: #1b5e20; border-bottom: 2px solid #1b7f2a; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+#tm-season.old { background: #fff3e0; color: #7a3d00; border-bottom-color: #e65100; }
+#tm-season[hidden] { display: none; }
+#tm-page { background: #eee; white-space: nowrap; }
+#tm-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; background: #222; padding-bottom: var(--sab); }
+#tm-img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#tm-empty { position: absolute; left: 0; right: 0; top: 40%; color: #fff; text-align: center; padding: 0 24px; }
+#tm-empty .hint { color: #bbb; }

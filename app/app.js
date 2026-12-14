@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214200000';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214201516';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -19,11 +19,12 @@ const idb = (() => {
   let dbp;
   function open() {
     if (!dbp) dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('skimap', 2);
+      const r = indexedDB.open('skimap', 3);
       r.onupgradeneeded = (e) => {
         const db = r.result;
         if (e.oldVersion < 1) { db.createObjectStore('lines', { keyPath: 'id' }); db.createObjectStore('areas', { keyPath: 'id' }); }
         if (e.oldVersion < 2) db.createObjectStore('trackpts', { autoIncrement: true });   // recorded track, one point per record
+        if (e.oldVersion < 3) db.createObjectStore('trailmaps', { keyPath: 'id' });         // official trail maps the user added, one per resort
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -946,7 +947,187 @@ async function selfCheck() {
     rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + urls.length.toLocaleString() + ' files stored ✓' : `MISSING ${missing.length.toLocaleString()} of ${urls.length.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored file(s) unreadable` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
   }
   if (!any) rows.push('<li class="bad">No areas downloaded yet.</li>');
+  // Official trail maps: optional, added by the user; check each one opens.
+  try {
+    const tms = await idb.all('trailmaps'); let bad = 0;
+    for (const t of tms) { try { for (const b of t.pages) { if (!b || !b.size) { bad++; break; } const bm = await createImageBitmap(b.slice(0, b.size, b.type)); bm.close && bm.close(); } } catch (e) { bad++; } }
+    const ids = new Set(tms.map(t => t.id)), none = allResorts().filter(r => !ids.has(r.id)).map(r => r.name);
+    const old = tms.filter(t => { const s = seasonStart(t.season); return s === null || s < seasonStart(seasonNow()); }).length;
+    rows.push(`<li class="${bad ? 'bad' : (none.length || old ? 'warn' : 'ok')}">Trail maps: ${tms.length} of ${allResorts().length} stored${bad ? `; ${bad} won't open: add again` : ''}${old ? `; ${old} older season or unknown` : ''}${none.length ? `<br><span class="small">None for: ${none.join(', ')}</span>` : ''}</li>`);
+  } catch (e) { rows.push('<li class="bad">Trail maps: could not read</li>'); }
   out.innerHTML = `<ul class="sclist">${rows.join('')}</ul><p class="small">Checked ${new Date().toLocaleTimeString()}. This reads what is stored on this phone, the same files the map uses with no signal.</p>`;
+}
+
+/* ------------------------------------------------------------ official trail maps (loaded on the phone, viewed full screen) */
+// The resort's own map is copyright: it is not published with this app. You save it on the phone from the resort's
+// site and add it here; it stays in this phone's storage and opens offline. Links: where to get the current one.
+const TRAILMAP_SRC = {
+  'happo-one': 'https://www.happo-one.jp/wp2019/wp-content/themes/happo-one2020/img/info/pamphlet/2026-2027/course_map.pdf',
+  'goryu': 'https://www.hakubagoryu.jp/wp/wp-content/uploads/2026/10/2de59d0c48dc7993a922021766874672.pdf',
+  'hakuba47': 'https://www.hakubagoryu.jp/wp/wp-content/uploads/2026/10/2de59d0c48dc7993a922021766874672.pdf',
+  'iwatake': 'https://iwatake-mountain-resort.com/wp-content/uploads/2026/02/2025_JAP_A4_ol_t_s.pdf',
+  'norikura': 'https://www.hakunori.com/cms/wp-content/themes/hakunori/img/hakunori_gelande_map2025.pdf',
+  'tangram': 'https://www.tangram.jp/ski/ski/map.php',
+  'ikenotaira': 'https://alpenblick-resort.com/wp-content/uploads/2026/10/alpen-blick-ski-resort-map-2026-27-JA-webversion.jpg',
+};
+const TM_MAX_SIDE = 4096, TM_MAX_PX = 16e6, TM_MAX_PAGES = 4;   // readable when zoomed, inside iPhone's canvas limit
+function seasonNow(d = new Date()) { const y = d.getMonth() >= 5 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${String((y + 1) % 100).padStart(2, '0')}`; }
+function seasonStart(s) { const m = /^(20\d\d)\s*[-–/]\s*(\d\d|20\d\d)$/.exec(String(s || '').trim()); return m ? +m[1] : null; }
+function guessSeason(name) {
+  const m = /(20\d\d)\s*[-_–]\s*(20)?(\d\d)(?!\d)/.exec(name); if (m && (+m[3]) === (+m[1] + 1) % 100) return `${m[1]}-${m[3]}`;
+  const y = /(20\d\d)/.exec(name); return y ? `${y[1]}-${String((+y[1] + 1) % 100).padStart(2, '0')}` : '';
+}
+let pdfjsP = null;
+function loadPdfjs() {
+  if (!pdfjsP) pdfjsP = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = BASE + 'vendor/pdfjs/pdf.min.js';
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = BASE + 'vendor/pdfjs/pdf.worker.min.js'; res(window.pdfjsLib); };
+    s.onerror = () => { pdfjsP = null; rej(new Error('PDF reader not available offline: connect to the internet once, or add the map as a picture')); };
+    document.head.appendChild(s);
+  });
+  return pdfjsP;
+}
+function canvasBlob(cv) { return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('could not encode image')), 'image/jpeg', 0.85)); }
+function fitSize(w, h) { let k = Math.min(1, TM_MAX_SIDE / Math.max(w, h)); k = Math.min(k, Math.sqrt(TM_MAX_PX / (w * h))); return [Math.round(w * k), Math.round(h * k)]; }
+async function trailmapPages(file, progress) {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (isPdf) {
+    const lib = await loadPdfjs();
+    const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: BASE + 'vendor/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'vendor/pdfjs/standard_fonts/' }).promise;
+    const out = [], n = Math.min(pdf.numPages, TM_MAX_PAGES);
+    for (let i = 1; i <= n; i++) {
+      progress(`Converting page ${i} of ${n}…`);
+      const page = await pdf.getPage(i); const v1 = page.getViewport({ scale: 1 });
+      const [w, h] = fitSize(v1.width * 8, v1.height * 8);   // ask for up to 8x, capped by fitSize
+      const vp = page.getViewport({ scale: w / v1.width });
+      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      await page.render({ canvasContext: cx, viewport: vp }).promise;
+      out.push({ blob: await canvasBlob(cv), w: cv.width, h: cv.height });
+      cv.width = cv.height = 0; page.cleanup();
+    }
+    await pdf.destroy();
+    return { pages: out, more: pdf.numPages > n ? pdf.numPages : 0 };
+  }
+  if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|gif)$/i.test(file.name)) throw new Error('choose a PDF or a picture');
+  progress('Reading picture…');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const [w, h] = fitSize(img.naturalWidth, img.naturalHeight);
+    if (w === img.naturalWidth && /jpe?g|png|webp/.test(file.type) && file.size < 12e6) return { pages: [{ blob: file, w, h }], more: 0 };
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
+    const blob = await canvasBlob(cv); cv.width = cv.height = 0;
+    return { pages: [{ blob, w, h }], more: 0 };
+  } finally { URL.revokeObjectURL(url); }
+}
+async function addTrailmap(r, file) {
+  const st = document.getElementById('tm-status'); const say = (t) => { st.textContent = t; };
+  try {
+    const { pages, more } = await trailmapPages(file, say);
+    const season = prompt(`Season printed on the ${r.name} map, for example ${seasonNow()}. Leave blank if it doesn't say.`, guessSeason(file.name));
+    if (season === null) { say('Not added.'); return; }
+    const rec = { id: r.id, name: file.name, season: season.trim(), pages: pages.map(p => p.blob), dims: pages.map(p => [p.w, p.h]),
+      bytes: pages.reduce((s, p) => s + p.blob.size, 0), added: Date.now() };
+    await idb.put('trailmaps', rec);
+    say(`${r.name}: trail map stored (${pages.length} page${pages.length > 1 ? 's' : ''}, ${fmtMB(rec.bytes)})${more ? `. The file has ${more} pages; the first ${TM_MAX_PAGES} were kept` : ''}.`);
+  } catch (e) {
+    say(e && e.name === 'QuotaExceededError' ? 'Phone storage is full: free up space, then try again.' : `${r.name}: could not add that file (${e.message || e}).`);
+  }
+  renderTrailmaps();
+}
+async function renderTrailmaps() {
+  const box = document.getElementById('tm-list'); if (!box) return;
+  const have = Object.fromEntries((await idb.all('trailmaps').catch(() => [])).map(t => [t.id, t]));
+  const cur = seasonStart(seasonNow());
+  let n = 0, bytes = 0;
+  box.innerHTML = '';
+  for (const a of MANIFEST.areas) for (const r of a.resorts) {
+    const t = have[r.id]; if (t) { n++; bytes += t.bytes || 0; }
+    const ss = t && seasonStart(t.season);
+    const row = document.createElement('div'); row.className = 'tmrow';
+    row.innerHTML = `<div class="tmname"><b>${esc(r.name)}</b> <span class="${t ? (ss !== null && ss < cur ? 'old' : (ss === null ? 'old' : 'ok')) : 'none'}">${t ? `${t.season ? esc(t.season) : 'season unknown'}${ss !== null && ss < cur ? ' (older)' : ''} · ${fmtMB(t.bytes || 0)}` : 'No trail map stored'}</span>
+      ${TRAILMAP_SRC[r.id] ? `<a class="small" href="${TRAILMAP_SRC[r.id]}" target="_blank" rel="noopener">Get it from the resort</a>` : ''}</div>
+      <div class="btns">${t ? '<button data-a="view">View</button>' : ''}<label class="filebtn">${t ? 'Replace' : 'Add'}<input type="file" accept="application/pdf,image/*,.pdf"></label>${t ? '<button data-a="del">Remove</button>' : ''}</div>`;
+    row.querySelector('input').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) addTrailmap(r, f); };
+    const v = row.querySelector('[data-a=view]'); if (v) v.onclick = () => { hide('storage'); openTrailmap(r.id); };
+    const d = row.querySelector('[data-a=del]'); if (d) d.onclick = async () => { if (confirm(`Remove the ${r.name} trail map from this phone?`)) { await idb.del('trailmaps', r.id); renderTrailmaps(); } };
+    box.appendChild(row);
+  }
+  document.getElementById('tm-count').textContent = `${n} of ${allResorts().length} stored${bytes ? `, ${fmtMB(bytes)}` : ''}`;
+}
+
+// Full-screen viewer: one finger pans, two fingers zoom, double tap zooms in or back out.
+const tmv = { r: null, rec: null, page: 0, url: null, s: 1, x: 0, y: 0, fit: 1, iw: 0, ih: 0, pts: new Map(), last: null, tap: 0 };
+function currentResortId() { const v = document.getElementById('resort').value; if (v) return v; const n = nearestResort(); return n ? n.r.id : allResorts()[0].id; }
+async function openTrailmap(id) {
+  id = id || currentResortId();
+  const sel = document.getElementById('tm-resort');
+  if (!sel.options.length) for (const r of allResorts()) { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; sel.appendChild(o); }
+  sel.value = id;
+  const have = new Set((await idb.all('trailmaps').catch(() => [])).map(t => t.id));
+  for (const o of sel.options) o.textContent = allResorts().find(r => r.id === o.value).name + (have.has(o.value) ? '' : ' (none)');
+  show('tmview'); await showTrailmap(id, 0);
+}
+async function showTrailmap(id, page) {
+  const r = allResorts().find(x => x.id === id); tmv.r = r; tmv.page = page;
+  const rec = await idb.get('trailmaps', id).catch(() => null); tmv.rec = rec;
+  const img = document.getElementById('tm-img'), empty = document.getElementById('tm-empty'), seas = document.getElementById('tm-season'), pg = document.getElementById('tm-page');
+  if (tmv.url) { URL.revokeObjectURL(tmv.url); tmv.url = null; }
+  if (!rec || !rec.pages || !rec.pages.length) {
+    img.hidden = true; img.removeAttribute('src'); seas.hidden = true; pg.hidden = true; empty.hidden = false;
+    document.getElementById('tm-empty-name').textContent = r.name; return;
+  }
+  empty.hidden = true; img.hidden = false;
+  // The season is always on screen, so an old map is obvious.
+  const ss = seasonStart(rec.season), cur = seasonStart(seasonNow()), old = ss === null || ss < cur;
+  seas.hidden = false; seas.className = old ? 'old' : '';
+  seas.textContent = ss === null ? `Season unknown: check this map against the resort's current map and signs.`
+    : old ? `Season ${rec.season}: older map. This season is ${seasonNow()}; lifts, runs and closed areas may have changed.`
+    : `Season ${rec.season} (current)`;
+  pg.hidden = rec.pages.length < 2; pg.textContent = `Page ${page + 1}/${rec.pages.length}`;
+  tmv.url = URL.createObjectURL(rec.pages[page]);
+  [tmv.iw, tmv.ih] = rec.dims ? rec.dims[page] : [0, 0];
+  img.src = tmv.url;
+  try { await img.decode(); } catch (e) {}
+  tmv.iw = img.naturalWidth || tmv.iw; tmv.ih = img.naturalHeight || tmv.ih;
+  tmFit();
+}
+function tmBox() { return document.getElementById('tm-stage').getBoundingClientRect(); }
+function tmFit() { const b = tmBox(); tmv.fit = Math.min(b.width / tmv.iw, b.height / tmv.ih); tmv.s = tmv.fit; tmv.x = (b.width - tmv.iw * tmv.s) / 2; tmv.y = (b.height - tmv.ih * tmv.s) / 2; tmApply(); }
+function tmClamp() {
+  const b = tmBox(), max = Math.max(tmv.fit * 4, 1.5);
+  tmv.s = Math.min(Math.max(tmv.s, tmv.fit), max);
+  const w = tmv.iw * tmv.s, h = tmv.ih * tmv.s;
+  tmv.x = w <= b.width ? (b.width - w) / 2 : Math.min(0, Math.max(b.width - w, tmv.x));
+  tmv.y = h <= b.height ? (b.height - h) / 2 : Math.min(0, Math.max(b.height - h, tmv.y));
+}
+function tmApply() { tmClamp(); document.getElementById('tm-img').style.transform = `translate(${tmv.x}px,${tmv.y}px) scale(${tmv.s})`; }
+function tmZoomAt(px, py, k) { const s2 = Math.min(Math.max(tmv.s * k, tmv.fit), Math.max(tmv.fit * 4, 1.5)); k = s2 / tmv.s; tmv.x = px - (px - tmv.x) * k; tmv.y = py - (py - tmv.y) * k; tmv.s = s2; tmApply(); }
+function tmGesture() { const p = [...tmv.pts.values()]; if (p.length < 2) return p[0] ? { x: p[0].x, y: p[0].y, d: 0 } : null; return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; }
+function initTrailmapViewer() {
+  const st = document.getElementById('tm-stage');
+  const local = (e) => { const b = tmBox(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  st.addEventListener('pointerdown', (e) => {
+    if (!tmv.rec) return; st.setPointerCapture(e.pointerId); tmv.pts.set(e.pointerId, local(e)); tmv.last = tmGesture();
+    if (tmv.pts.size === 1) { const now = Date.now(), p = local(e); if (now - tmv.tap < 300) { tmv.s > tmv.fit * 1.2 ? tmFit() : tmZoomAt(p.x, p.y, 3); tmv.tap = 0; } else tmv.tap = now; }
+  });
+  st.addEventListener('pointermove', (e) => {
+    if (!tmv.pts.has(e.pointerId)) return; tmv.pts.set(e.pointerId, local(e));
+    const g = tmGesture(), l = tmv.last; if (!g || !l) return;
+    if (g.d && l.d) { const k = g.d / l.d; tmv.x = g.x - (l.x - tmv.x) * k; tmv.y = g.y - (l.y - tmv.y) * k; tmv.s *= k; }
+    else { tmv.x += g.x - l.x; tmv.y += g.y - l.y; }
+    tmv.last = g; tmApply();
+  });
+  const up = (e) => { tmv.pts.delete(e.pointerId); tmv.last = tmGesture(); };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  st.addEventListener('wheel', (e) => { e.preventDefault(); const p = local(e); tmZoomAt(p.x, p.y, Math.exp(-e.deltaY / 300)); }, { passive: false });
+  addEventListener('resize', () => { if (!document.getElementById('tmview').hidden && tmv.rec) tmFit(); });
+  document.getElementById('tm-close').onclick = () => { hide('tmview'); if (tmv.url) { URL.revokeObjectURL(tmv.url); tmv.url = null; } document.getElementById('tm-img').removeAttribute('src'); };
+  document.getElementById('tm-resort').onchange = (e) => showTrailmap(e.target.value, 0);
+  document.getElementById('tm-page').onclick = () => { if (tmv.rec) showTrailmap(tmv.r.id, (tmv.page + 1) % tmv.rec.pages.length); };
+  document.getElementById('tm-add').onclick = () => { hide('tmview'); show('storage'); renderStorage(); renderTrailmaps().then(() => document.getElementById('tm-sec').scrollIntoView()); };
 }
 
 /* ------------------------------------------------------------ UI */
@@ -1041,7 +1222,9 @@ async function init() {
   };
   document.getElementById('btn-compass').onclick = onCompassBtn;
   document.getElementById('btn-layers').onclick = () => show('layers');
-  document.getElementById('btn-storage').onclick = async () => { show('storage'); await renderStorage(); checkAll(); };
+  document.getElementById('btn-trailmap').onclick = () => { hide('layers'); openTrailmap(); };
+  initTrailmapViewer();
+  document.getElementById('btn-storage').onclick = async () => { show('storage'); renderTrailmaps(); await renderStorage(); checkAll(); };
   document.getElementById('btn-lines').onclick = () => { show('lines'); refreshLines(); };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => hide(b.dataset.close));
   // Tap the dimmed area outside a panel to close it (not the first-screen notice, which needs its button).

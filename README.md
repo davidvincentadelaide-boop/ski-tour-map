@@ -105,6 +105,9 @@ Overpass API, whose guideline is:
 
 (<https://dev.overpass-api.de/overpass-doc/en/preface/commons.html>; that path sends one query per area, 5 in total.)
 
+### Official resort trail maps (not published here)
+Each resort's trail map is its own copyright. We have seen no terms from these resorts that allow republishing it (their sites could not be read from the build machine, so their terms are unchecked). So this repo and the GitHub Pages site carry **no trail maps**. You download the current map from the resort's site on your own phone and add it in the app; it is stored only on that phone, for your own use (private copying). The links in the app point to each resort's page or file where one is known.
+
 ### Not used
 Google Maps, Apple Maps and OpenSnowMap tiles are not used anywhere.
 
@@ -243,6 +246,7 @@ tiles are kept.
 - **Track** (in Lines): records your position whenever the app is open, saved point by point on the phone (survives closing the app), drawn in orange, exported as GPX. iPhone gives web apps no position while the screen is locked, so the track has gaps then; a gap over 90 s starts a new segment.
 - **Battery saver** (Layers): one GPS fix every 20 s instead of continuous. **Dark map** (Layers): dimmer photo, dark Terrain with light contours, white outline dots. Neither changes button sizes. Savings not measured [?]: screen brightness matters most.
 - **Self-check** (Offline panel): reads every stored file for each downloaded area (tiles, lifts, runs, outlines; a sample of tiles is opened to make sure it reads back), checks the app itself is stored and whether storage is persistent, and lists anything missing per area. A one-tap airplane-mode test.
+- **Official trail map** (Layers, then Official trail map): the resort's own trail map, full screen; one finger pans, two fingers zoom, double tap zooms in or back out; multi-page PDFs get a Page button. The season is always shown in a strip under the bar: green when it is this season, amber with "older map" when it is an earlier season or unknown. Add, replace or remove maps under **Offline, Official trail maps**. A PDF is converted on the phone (pdf.js, Apache 2.0, in `app/vendor/pdfjs/`, loaded only when you add a PDF, so do that online) to JPEG pages of up to 4096 px on the long side (at most 4 pages, under iPhone's 16-megapixel canvas limit); a picture is kept as is or scaled down to the same limit. Maps live in IndexedDB (`skimap` store `trailmaps`), work offline and are counted by Self-check. Resorts without one show "No trail map stored".
 - If the phone runs out of storage during a download, the download stops and says so, rather than retrying.
 
 ## Rebuilding / adding a resort
