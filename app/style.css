@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214082959"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214085648"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -52,7 +52,7 @@ button:disabled { opacity: .45; }
 .gnote p { margin: 4px 0; font-size: 13px; }
 .gnote .small { color: #555; font-size: 11px; }
 
-#slopelegend { position: absolute; left: 8px; right: 64px; top: calc(var(--sat) + var(--hdr) + 8px); background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); border-radius: 10px; padding: 6px 10px; font-size: 12px; max-width: 360px; }
+#slopelegend { position: absolute; left: 8px; right: auto; top: calc(var(--sat) + var(--hdr) + 8px); background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); border-radius: 10px; padding: 4px 6px 5px 10px; font-size: 12px; max-width: calc(100vw - 72px); }
 #slopelegend .sw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 3px 0; }
 #slopelegend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
 #slopelegend .hint2 { color: #444; font-size: 11px; }
@@ -138,3 +138,7 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 #btn-compass.on .lab { color: #fff; }
 /* the map owns every touch gesture (iOS Safari would otherwise take pinch and rotate for page zoom) */
 #map, #map canvas { touch-action: none; }
+#slopelegend .lgtop { display: flex; align-items: center; gap: 4px; }
+#lg-info { background: transparent; padding: 0; width: 30px; height: 26px; font-size: 16px; color: #0a4fa8; flex: none; }
+#slopelegend .sw { flex-wrap: nowrap; margin: 1px 0 0; white-space: nowrap; }
+#slopelegend .hint2 { margin-top: 3px; max-width: 300px; }

@@ -168,6 +168,15 @@ route lines were added: draw your own or import a GPX. Items the guide names but
 
 ### Slope, compass, screen and position tools
 
+**Slope shading method.** Slope is computed on the phone from the stored GSI DEM5A tiles (5 m laser survey,
+heights to 0.01 m; any gaps filled from DEM10B). Each z15 tile is read with a border from its 8 neighbours (no
+seams), lightly smoothed (Gaussian, sigma 1.5 px, about 6 m) and run through Horn's 3x3 method. Without the
+smoothing, 5 m micro-relief broke faces into speckle; on Kurobishi it cuts speckle from 17% to 7% of pixels
+with almost no change in the share of ground at 30° or more (52% to 51%), but the single steepest pixel reads
+54° instead of 60°: short steps of a few metres are averaged out. The tint is drawn above the 10 m contours and
+below the 50 m lines, so dense contours don't slice it into stripes. The legend is one short block; ⓘ opens
+the longer note.
+
 - **Slope** (toggle, off by default): colours slopes 30–35°, 35–40°, 40–45° and 45°+. Computed on
   the phone from the GSI 5 m elevation tiles already in each download (DEM5A, gaps filled from
   DEM10B), so it needs no extra storage and works offline. DEM10B alone is built from old map

@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214082959">
+<link rel="stylesheet" href="style.css?v=20261214085648">
 </head>
 <body>
 <script>
@@ -74,9 +74,9 @@
 
 <!-- slope legend (always visible while slope shading is on) -->
 <div id="slopelegend" hidden>
-  <b>Slope angle only, not avalanche risk</b>
-  <div class="sw"><i style="background:rgba(255,214,0,.7)"></i>30–35° <i style="background:rgba(255,140,0,.7)"></i>35–40° <i style="background:rgba(226,30,40,.7)"></i>40–45° <i style="background:rgba(155,47,174,.75)"></i>45°+</div>
-  <div class="hint2">Unshaded is not safe: slides can start on or run out onto gentler ground. From GSI 5 m elevation data; small steps and cornices aren't shown.</div>
+  <div class="lgtop"><b>Slope angle only, not avalanche risk</b><button id="lg-info" aria-expanded="false" aria-label="About slope shading">ⓘ</button></div>
+  <div class="sw"><i style="background:rgba(255,214,0,.75)"></i>30° <i style="background:rgba(255,140,0,.75)"></i>35° <i style="background:rgba(226,30,40,.75)"></i>40° <i style="background:rgba(155,47,174,.8)"></i>45°+</div>
+  <div class="hint2" hidden>Each colour starts at the angle shown (30–35°, 35–40°, 40–45°, 45° and steeper). Unshaded is not safe: slides can start on or run out onto gentler ground. From GSI 5 m elevation data, lightly smoothed (about 6 m), so short steps, rolls and cornices aren't shown and the steepest few metres can read a few degrees low.</div>
 </div>
 
 <!-- drawing toolbar -->
@@ -180,12 +180,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214082959"></script>
+<script src="app.js?v=20261214085648"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214082959';
+  var V = '20261214085648';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

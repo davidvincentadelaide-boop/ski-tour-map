@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214082959';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214085648';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -84,7 +84,6 @@ function buildStyle() {
       { id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 0 } },
       { id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-fade-duration': 0, 'raster-saturation': -1, 'raster-brightness-min': 0.5, 'raster-contrast': -0.1, 'raster-opacity': 0.7 } },
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.45, 'raster-fade-duration': 0 } },
-      { id: 'slope', type: 'raster', source: 'slope', minzoom: 13, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } },
       { id: 'area-outline', type: 'line', source: 'areas', paint: { 'line-color': '#00e5ff', 'line-width': 1.5, 'line-dasharray': [3, 3], 'line-opacity': 0.8 } },
       { id: 'contour-casing', type: 'line', source: 'contours', 'source-layer': 'contour',
         layout: { 'line-join': 'round' },
@@ -92,6 +91,8 @@ function buildStyle() {
           'line-width': ['interpolate', ['linear'], ['zoom'], 12, ['match', ['get', 'idx'], 1, 2.0, 1.2], 15, ['match', ['get', 'idx'], 1, 3.0, 1.8], 18, ['match', ['get', 'idx'], 1, 4.0, 2.5], 20, ['match', ['get', 'idx'], 1, 4.8, 2.9]] } },
       { id: 'contour-minor', type: 'line', source: 'contours', 'source-layer': 'contour', filter: ['==', ['get', 'idx'], 0],
         paint: { 'line-color': '#ff8a1c', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 15, 0.8, 18, 1.3, 20, 1.6] } },
+      // slope tint sits above the faint 10 m contours (so they don't slice it into stripes) and below the 50 m lines
+      { id: 'slope', type: 'raster', source: 'slope', minzoom: 13, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
       { id: 'contour-index', type: 'line', source: 'contours', 'source-layer': 'contour', filter: ['==', ['get', 'idx'], 1],
         paint: { 'line-color': '#ff8a1c', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.0, 15, 1.8, 18, 2.6, 20, 3.2] } },
       { id: 'contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contour',
@@ -580,23 +581,57 @@ function decodeDem(d) {
   for (let i = 0; i < 65536; i++) { const v = d[i * 4] * 65536 + d[i * 4 + 1] * 256 + d[i * 4 + 2]; out[i] = v === 8388608 ? NaN : (v < 8388608 ? v : v - 16777216) * 0.01; }
   return out;
 }
+const gridCache = new Map();
 async function demGrid15(x, y) {
+  const key = x + '/' + y; if (gridCache.has(key)) return gridCache.get(key);
   const a = await demTile('dem5a_png', 15, x, y);
-  const b = await demTile('dem_png', 14, x >> 1, y >> 1);
-  if (!a && !b) return null;
-  const g = a ? decodeDem(a) : new Float32Array(65536).fill(NaN);
-  if (b) { const p = decodeDem(b), ox = (x & 1) * 128, oy = (y & 1) * 128;
-    for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) { const i = r * 256 + c; if (isNaN(g[i])) g[i] = p[(oy + (r >> 1)) * 256 + ox + (c >> 1)]; } }
-  return g;
+  let g = a ? decodeDem(a) : null;
+  // fill any gaps in DEM5A (or a missing tile) from DEM10B
+  const b = (!g || g.some(isNaN)) ? await demTile('dem_png', 14, x >> 1, y >> 1) : null;
+  if (g || b) {
+    if (!g) g = new Float32Array(65536).fill(NaN);
+    if (b) { const p = decodeDem(b), ox = (x & 1) * 128, oy = (y & 1) * 128;
+      for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) { const i = r * 256 + c; if (isNaN(g[i])) g[i] = p[(oy + (r >> 1)) * 256 + ox + (c >> 1)]; } }
+  }
+  if (gridCache.size > 40) gridCache.delete(gridCache.keys().next().value);
+  gridCache.set(key, g); return g;
 }
-function slopeDeg(g, y15) {
-  const n = 2 ** 15, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y15 + 0.5) / n)));
+/* Slope in degrees for one z15 tile. The DEM is read with a border from the 8 neighbouring tiles (no seams),
+   lightly smoothed (Gaussian, sigma 1.5 px = about 6 m, the data's own resolution) so 5 m micro-relief
+   doesn't break faces into speckle, then Horn's 3x3 method. */
+const SM_SIG = 1.5, SM_R = 4, PAD = SM_R + 1, W = 256 + 2 * PAD;
+const SM_K = (() => { const k = []; let t = 0; for (let i = -SM_R; i <= SM_R; i++) { const v = Math.exp(-i * i / (2 * SM_SIG * SM_SIG)); k.push(v); t += v; } return k.map(v => v / t); })();
+async function slopeGrid15(x, y) {
+  const centre = await demGrid15(x, y); if (!centre) return null;
+  const nb = {};
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) nb[dx + ',' + dy] = (dx || dy) ? await demGrid15(x + dx, y + dy) : centre;
+  const src = new Float32Array(W * W);
+  for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) {
+    let rr = r - PAD, cc = c - PAD, tx = 0, ty = 0;
+    if (rr < 0) { ty = -1; rr += 256; } else if (rr > 255) { ty = 1; rr -= 256; }
+    if (cc < 0) { tx = -1; cc += 256; } else if (cc > 255) { tx = 1; cc -= 256; }
+    const t = nb[tx + ',' + ty]; let v = t ? t[rr * 256 + cc] : NaN;
+    if (isNaN(v)) v = centre[Math.min(255, Math.max(0, r - PAD)) * 256 + Math.min(255, Math.max(0, c - PAD))];
+    src[r * W + c] = v;
+  }
+  // separable Gaussian (NaN-aware)
+  const tmp = new Float32Array(W * W), sm = new Float32Array(W * W);
+  for (const [from, to, horiz] of [[src, tmp, true], [tmp, sm, false]]) {
+    for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) {
+      let s = 0, w = 0;
+      for (let k = -SM_R; k <= SM_R; k++) {
+        const rr = horiz ? r : r + k, cc = horiz ? c + k : c; if (rr < 0 || rr >= W || cc < 0 || cc >= W) continue;
+        const v = from[rr * W + cc]; if (isNaN(v)) continue; s += v * SM_K[k + SM_R]; w += SM_K[k + SM_R];
+      }
+      to[r * W + c] = w ? s / w : NaN;
+    }
+  }
+  const n = 2 ** 15, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + 0.5) / n)));
   const res = 40075016.686 * Math.cos(lat) / (256 * n);     // metres per pixel at z15
-  const at = (r, c) => g[Math.min(255, Math.max(0, r)) * 256 + Math.min(255, Math.max(0, c))];
   const out = new Float32Array(65536);
   for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) {
-    // Horn's method (3x3), which also smooths the DEM's noise
-    const a = at(r - 1, c - 1), b = at(r - 1, c), cc = at(r - 1, c + 1), d = at(r, c - 1), f = at(r, c + 1), gg = at(r + 1, c - 1), h = at(r + 1, c), i = at(r + 1, c + 1);
+    const at = (dr, dc) => sm[(r + PAD + dr) * W + c + PAD + dc];
+    const a = at(-1, -1), b = at(-1, 0), cc = at(-1, 1), d = at(0, -1), f = at(0, 1), gg = at(1, -1), h = at(1, 0), i = at(1, 1);
     const dzdx = ((cc + 2 * f + i) - (a + 2 * d + gg)) / (8 * res), dzdy = ((gg + 2 * h + i) - (a + 2 * b + cc)) / (8 * res);
     out[r * 256 + c] = Math.atan(Math.hypot(dzdx, dzdy)) * 180 / Math.PI;
   }
@@ -608,8 +643,7 @@ async function slopeTile(z, x, y) {
   const k = 2 ** (15 - z), cell = 256 / k;
   const sum = new Float32Array(65536), cnt = new Uint16Array(65536); let any = false;
   for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) {
-    const g = await demGrid15(x * k + dx, y * k + dy); if (!g) continue; any = true;
-    const sl = slopeDeg(g, y * k + dy);
+    const sl = await slopeGrid15(x * k + dx, y * k + dy); if (!sl) continue; any = true;
     for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) {
       const v = sl[r * 256 + c]; if (isNaN(v)) continue;
       const o = (dy * cell + Math.floor(r / k)) * 256 + dx * cell + Math.floor(c / k); sum[o] += v; cnt[o]++;
@@ -797,6 +831,7 @@ async function init() {
   document.getElementById('btn-osm').onclick = () => { showOsm = !showOsm; applyMode(); };
   document.getElementById('btn-guide').onclick = () => { showGuide = !showGuide; applyMode(); };
   document.getElementById('btn-slope').onclick = () => { showSlope = !showSlope; applyMode(); };
+  document.getElementById('lg-info').onclick = () => { const h = document.querySelector('#slopelegend .hint2'); h.hidden = !h.hidden; document.getElementById('lg-info').setAttribute('aria-expanded', String(!h.hidden)); };
   document.getElementById('btn-awake').onclick = () => setAwake(!awake);
   document.getElementById('btn-share').onclick = openShare;
   const ro = document.getElementById('readout');
