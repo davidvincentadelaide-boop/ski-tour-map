@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214102851';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214121956';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -894,6 +894,8 @@ async function init() {
   document.getElementById('attrib-more').onclick = (e) => { e.preventDefault(); show('help'); };
   document.getElementById('help-sources').onclick = (e) => { e.preventDefault(); hide('help'); show('sources'); };
   document.getElementById('intro-help').onclick = () => show('help');
+  document.getElementById('btn-help').onclick = () => show('help');
+  document.getElementById('layers-help').onclick = () => { hide('layers'); show('help'); };
   document.getElementById('st-download').onclick = async () => {
     const ids = []; for (const a of MANIFEST.areas) if ((await storedRecord(a.id)).selected) ids.push(a.id);
     if (!ids.length) { setStatus('Tick the areas you want first.'); return; }

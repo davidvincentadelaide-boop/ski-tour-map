@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214102851"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214121956"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -76,7 +76,7 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
   background: #0b2545; color: #fff; display: flex; align-items: center; gap: 10px; z-index: 3; border-bottom: 1px solid #06172d; }
 #apptitle { font-weight: 700; font-size: 17px; letter-spacing: .01em; white-space: nowrap; flex: none; display: flex; align-items: center; gap: 7px; }
 #logo { width: 38px; height: 25px; flex: none; }
-#resort { margin-left: auto; min-width: 0; max-width: 58vw; height: 28px; padding: 0 26px 0 11px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,.75); color: #fff;
+#resort { margin-left: auto; min-width: 0; max-width: 50vw; height: 28px; padding: 0 26px 0 11px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,.75); color: #fff;
   font-family: inherit; font-size: 14px; font-weight: 600; text-overflow: ellipsis;
   background: #13345e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 11px center / 11px 8px;
   -webkit-appearance: none; appearance: none; }
@@ -148,3 +148,10 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 .helpbody ol, .helpbody ul { padding-left: 20px; margin: 4px 0; }
 .helpbody li { margin: 5px 0; line-height: 1.4; font-size: 14px; }
 .linkbtn { display: block; width: 100%; margin-top: 8px; min-height: 44px; background: none; border: 0; color: #0b5cad; font-size: 16px; text-decoration: underline; }
+/* How-to-use button in the header: 28 px circle, 44 px tap area */
+#btn-help { position: relative; flex: none; width: 28px; height: 28px; margin-left: 8px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.75);
+  background: transparent; color: #fff; font: 700 16px/1 system-ui, -apple-system, sans-serif; }
+#btn-help::before { content: ""; position: absolute; inset: -8px; }
+/* Keep the ? on screen: the pill takes what's left after the title and the ? (long names are clipped) */
+#resort { flex: 0 1 auto; max-width: calc(100vw - var(--sal) - var(--sar) - 236px); text-overflow: ellipsis; }
+@media (max-width: 400px) { #apptitle { font-size: 15.5px; gap: 6px; } #logo { width: 34px; height: 22px; } #resort { max-width: calc(100vw - var(--sal) - var(--sar) - 222px); } }

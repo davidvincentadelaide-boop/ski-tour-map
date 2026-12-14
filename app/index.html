@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214102851">
+<link rel="stylesheet" href="style.css?v=20261214121956">
 </head>
 <body>
 <script>
@@ -37,6 +37,7 @@
 <header id="header">
   <span id="apptitle"><svg id="logo" viewBox="90 240 844 560" width="30" height="20" aria-hidden="true"><circle cx="668" cy="318" r="124" fill="#e03a3e"/><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#fff"/><path d="M200 660 C 330 620, 400 690, 540 650 S 740 620, 840 670" fill="none" stroke="#0b2545" stroke-width="34"/></svg>Japan Ski Maps</span>
   <select id="resort" aria-label="Resort"></select>
+  <button id="btn-help" aria-label="How to use" title="How to use">?</button>
 </header>
 <div id="topbar">
   <div id="warnbar" hidden></div>
@@ -69,7 +70,7 @@
     <div id="ro-awake" class="bad" hidden>Screen kept on: uses more battery</div>
     </div>
   </div>
-  <div id="inforow"><div id="scalehost"></div><div id="attrib"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="#" id="attrib-more" aria-label="How to use, sources and limits">ⓘ</a></div></div>
+  <div id="inforow"><div id="scalehost"></div><div id="attrib"><a href="#" id="attrib-more" aria-label="How to use, sources and limits">ⓘ</a> <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div></div>
 </div>
 
 <!-- slope legend (always visible while slope shading is on) -->
@@ -161,7 +162,9 @@
     <button id="btn-guide" class="tog" title="Zone and gate notes from your powder guide"><span class="sw-ic guide"></span><span class="t">Guide notes<small>Approximate points from your powder guide</small></span><span class="sw"></span></button>
     <button id="btn-skiarea" class="tog" title="Approximate ski area from OpenStreetMap"><span class="sw-ic area"></span><span class="t">Ski area outline<small>Approximate ski area (OpenStreetMap), not the patrolled boundary</small></span><span class="sw"></span></button>
     <button id="btn-slope" class="tog" title="Slope angle shading (steepness only, not avalanche risk)"><span class="sw-ic slope"></span><span class="t">Slope angle<small>Steepness only, not avalanche risk</small></span><span class="sw"></span></button>
+    <button id="layers-help" class="linkbtn">How to use this map</button>
   </div>
+
 </div>
 
 <div id="help" class="modal" hidden>
@@ -219,12 +222,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214102851"></script>
+<script src="app.js?v=20261214121956"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214102851';
+  var V = '20261214121956';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;
