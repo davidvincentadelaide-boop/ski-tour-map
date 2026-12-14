@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214095432';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261214100523';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -49,7 +49,8 @@ const RUN_COLOR = ['match', ['get', 'difficulty'], 'easy', '#1e9e3a', 'intermedi
 const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-road-casing', 'osm-road', 'osm-lift-casing', 'osm-lift', 'osm-lift-end', 'osm-run-label', 'osm-lift-label'];
 let showOsm = LS.getItem('osm') !== '0';
 let showGuide = LS.getItem('guide') === '1';
-let showSkiArea = LS.getItem('skiarea') === '1';   // off by default
+// On by default, for existing installs too, unless the user has switched it off themselves ('skiareaUser').
+let showSkiArea = LS.getItem('skiareaUser') ? LS.getItem('skiarea') === '1' : true;
 const GUIDE_LAYERS = ['guide-pt', 'guide-label', 'guide-gate'];
 const SKIAREA_LAYERS = ['skiarea-casing', 'skiarea-line'];
 const ROAD_NAME = /林道|迂回路|ロード|\b[Rr]oad\b|\b[Tt]raverse\b|\b[Cc]onnection\b/;
@@ -372,7 +373,7 @@ async function renderStorage() {
   try { persisted = await navigator.storage?.persisted?.(); } catch (e) {}
   document.getElementById('st-persist').innerHTML = persisted
     ? 'Persistent storage: <b>granted ✓</b>'
-    : 'Persistent storage: <b>not yet</b> (asked for when you download)';
+    : 'Persistent storage: <b>not granted</b>. The phone may clear stored maps if it runs short of space: keep a few GB free, and tap <em>Check all</em> before each day out.';
   try {
     const e = await navigator.storage.estimate();
     document.getElementById('st-usage').textContent = `Using ${fmtMB(e.usage || 0)}${e.quota ? ` of about ${fmtMB(e.quota)}` : ''}`;
@@ -396,10 +397,10 @@ async function updateWarnings() {
 /* ------------------------------------------------------------ OSM lifts & runs */
 async function loadOsm() {
   const feats = [];
-  for (const a of MANIFEST.areas) for (const f of a.files || []) {
-    if (!f.startsWith('data/osm/')) continue;
-    try { const r = await fetch(BASE + f); if (r.ok) feats.push(...(await r.json()).features); } catch (e) {}
-  }
+  const files = MANIFEST.areas.flatMap(a => (a.files || []).filter(f => f.startsWith('data/osm/')));
+  // In parallel: on a weak signal each file can wait a few seconds for the network before storage answers.
+  const parts = await Promise.all(files.map(f => fetch(BASE + f).then(r => r.ok ? r.json() : null).catch(() => null)));
+  for (const p of parts) if (p) feats.push(...p.features);
   // Ski roads: OSM rarely tags them in Japan (piste:type=connection), but some easy runs are named as roads
   // (林道 forest road, 迂回路 detour, ロード / Road, Traverse, Connection). Draw those dashed too.
   for (const f of feats) if (f.properties.kind === 'run' && f.properties.difficulty === 'easy' && ROAD_NAME.test(f.properties.name || '')) f.properties.road = true;
@@ -560,7 +561,9 @@ async function enableCompass() {
       const decl = declAt(ref[0], ref[1]);
       if (e.webkitCompassHeading != null) compassHeading = (e.webkitCompassHeading - decl + 360) % 360;
       else if (e.absolute && e.alpha != null) compassHeading = (360 - e.alpha - decl + 360) % 360;
-      document.getElementById('ro-head').textContent = `Compass: true north (${decl.toFixed(1)}° W declination applied)`;
+      const acc = e.webkitCompassAccuracy;   // iOS: expected error in degrees; negative = not calibrated
+      document.getElementById('ro-head').innerHTML = `Compass: true north (${decl.toFixed(1)}° W declination applied)` +
+        (acc != null && (acc < 0 || acc > 20) ? ` <span class="bad">· inaccurate${acc > 0 ? ` (±${Math.round(acc)}°)` : ''}: move the phone in a figure 8, away from metal</span>` : (acc != null ? ` ±${Math.round(acc)}°` : ''));
       updateHeading();
     }, true);
     compassOn = true;
@@ -723,7 +726,8 @@ function parseGpx(text, fname) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.querySelector('parsererror')) throw new Error('not valid GPX/XML');
   const out = [];
-  const take = (els, nm) => { const cs = [...els].map(p => [+p.getAttribute('lon'), +p.getAttribute('lat')]).filter(c => isFinite(c[0]) && isFinite(c[1])); if (cs.length > 1) out.push({ name: nm, coords: cs }); };
+  const num = (v) => (v == null || v.trim() === '') ? NaN : +v;
+  const take = (els, nm) => { const cs = [...els].map(p => [num(p.getAttribute('lon')), num(p.getAttribute('lat'))]).filter(c => isFinite(c[0]) && isFinite(c[1]) && Math.abs(c[1]) <= 90 && Math.abs(c[0]) <= 180); if (cs.length > 1) out.push({ name: nm, coords: cs }); };
   doc.querySelectorAll('trk').forEach((t, i) => t.querySelectorAll('trkseg').forEach((s, j) => take(s.querySelectorAll('trkpt'), (t.querySelector('name')?.textContent || fname) + (j ? ` (${j + 1})` : ''))));
   doc.querySelectorAll('rte').forEach(r => take(r.querySelectorAll('rtept'), r.querySelector('name')?.textContent || fname));
   if (!out.length) { const w = doc.querySelectorAll('wpt'); if (w.length > 1) take(w, fname + ' (waypoints)'); }
@@ -733,7 +737,9 @@ async function importFiles(files) {
   let n = 0;
   for (const f of files) {
     try {
-      for (const l of parseGpx(await f.text(), f.name.replace(/\.gpx$/i, ''))) {
+      const got = parseGpx(await f.text(), f.name.replace(/\.gpx$/i, ''));
+      if (!got.length) { alert(`${f.name}: no track, route or waypoints found.`); continue; }
+      for (const l of got) {
         const rec = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 7), name: l.name, coords: l.coords, color: '#e6007e', created: Date.now() };
         await idb.put('lines', rec); lines.push(rec); n++;
       }
@@ -852,6 +858,8 @@ async function init() {
   window.__map = map;
 
   fillResorts();
+  // Ask again at every launch for storage the browser won't clear when space runs low (also asked on download).
+  (async () => { try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) {} })();
   document.querySelectorAll('#layerseg button').forEach(b => b.onclick = () => { mode = b.dataset.layer; applyMode(); });
   document.getElementById('btn-osm').onclick = () => { showOsm = !showOsm; applyMode(); };
   document.getElementById('btn-guide').onclick = () => { showGuide = !showGuide; applyMode(); };
@@ -860,7 +868,7 @@ async function init() {
       LS.setItem('skiareaSeen', '1');
       alert('Approximate ski area (OpenStreetMap), not the patrolled boundary.\n\nVolunteers drew these outlines. Inside the line does not mean in bounds or controlled, and outside does not mean closed. Follow the resort\'s own signs, ropes and gates.');
     }
-    showSkiArea = !showSkiArea; applyMode();
+    showSkiArea = !showSkiArea; LS.setItem('skiareaUser', '1'); applyMode();
   };
   document.getElementById('btn-slope').onclick = () => { showSlope = !showSlope; applyMode(); };
   document.getElementById('lg-info').onclick = () => { const h = document.querySelector('#slopelegend .hint2'); h.hidden = !h.hidden; document.getElementById('lg-info').setAttribute('aria-expanded', String(!h.hidden)); };
@@ -871,7 +879,7 @@ async function init() {
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 
-  document.getElementById('intro-ok').onclick = () => { hide('intro'); startGps(); enableCompass(); };
+  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); startGps(); enableCompass(); };
   document.getElementById('btn-centre').onclick = () => {
     follow = true; document.getElementById('btn-centre').classList.add('on');
     if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
@@ -883,7 +891,9 @@ async function init() {
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => hide(b.dataset.close));
   // Tap the dimmed area outside a panel to close it (not the first-screen notice, which needs its button).
   document.querySelectorAll('.modal').forEach(m => { if (m.id !== 'intro') m.addEventListener('click', (e) => { if (e.target === m) hide(m.id); }); });
-  document.getElementById('attrib-more').onclick = (e) => { e.preventDefault(); show('sources'); };
+  document.getElementById('attrib-more').onclick = (e) => { e.preventDefault(); show('help'); };
+  document.getElementById('help-sources').onclick = (e) => { e.preventDefault(); hide('help'); show('sources'); };
+  document.getElementById('intro-help').onclick = () => show('help');
   document.getElementById('st-download').onclick = async () => {
     const ids = []; for (const a of MANIFEST.areas) if ((await storedRecord(a.id)).selected) ids.push(a.id);
     if (!ids.length) { setStatus('Tick the areas you want first.'); return; }

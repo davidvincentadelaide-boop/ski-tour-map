@@ -9,16 +9,18 @@
      "center": [36.7603, 137.8426], "lift_bbox": [36.745, 137.810, 36.776, 137.876],
      "extra_points": [[36.7698, 137.8089, "Tsugaike Shizenen (GSI label)"], [36.7729, 137.8351, "Hiyodorimine (GSI label)"]]},
 
-    {"id": "happo-one", "name": "Happo One", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Hakuba 47 & Goryu",
+    {"id": "happo-one", "name": "Happo One", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Iwatake, Hakuba 47 & Goryu",
      "center": [36.7019, 137.8187], "lift_bbox": [36.693, 137.795, 36.714, 137.850],
      "extra_points": [[36.697341, 137.806002, "worked example drop-in, below Grat Quad"]],
      "exit_roads": [
        {"name": "Hira River road", "note": "along the Hira River: GSI labels 'Hira River' 36.6862,137.8281 and 'Hirakawa bridge' 36.6789,137.8542", "line": [[36.6900, 137.8000], [36.6862, 137.8281], [36.6789, 137.8542]]},
        {"name": "Matsukawa / Futamata road", "note": "GSI labels 'Futamata' 36.7216,137.8257 and 'Hakuba Ohashi' 36.7079,137.8465", "line": [[36.7216, 137.8257], [36.7079, 137.8465]]}
      ]},
-    {"id": "hakuba47", "name": "Hakuba 47", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Hakuba 47 & Goryu",
+    {"id": "iwatake", "name": "Hakuba Iwatake", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Iwatake, Hakuba 47 & Goryu",
+     "center": [36.7230, 137.8460], "lift_bbox": [36.712, 137.834, 36.736, 137.866]},
+    {"id": "hakuba47", "name": "Hakuba 47", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Iwatake, Hakuba 47 & Goryu",
      "center": [36.6749, 137.8200], "lift_bbox": [36.668, 137.805, 36.688, 137.845]},
-    {"id": "goryu", "name": "Goryu", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Hakuba 47 & Goryu",
+    {"id": "goryu", "name": "Goryu", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Iwatake, Hakuba 47 & Goryu",
      "center": [36.6657, 137.8249], "lift_bbox": [36.655, 137.800, 36.672, 137.850],
      "extra_points": [[36.6598, 137.8105, "Jizo no Atama (GSI label)"], [36.6520, 137.7981, "Kotomi-yama (GSI label)"]]},
 
@@ -28,15 +30,17 @@
     {"id": "tangram", "name": "Tangram", "region": "Myoko", "area": "madarao-tangram", "area_name": "Madarao & Tangram",
      "center": [36.8486, 138.2659], "lift_bbox": [36.836, 138.250, 36.862, 138.274]},
 
-    {"id": "seki-onsen", "name": "Seki Onsen", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
+    {"id": "seki-onsen", "name": "Seki Onsen", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
      "center": [36.9053, 138.1558], "lift_bbox": [36.899, 138.140, 36.916, 138.166],
      "exit_roads": [{"name": "Tsubame Onsen road", "note": "GSI labels 'Tsubame Onsen' 36.9018,138.1447 and 'Seki Onsen' 36.9047,138.1621", "line": [[36.9018, 138.1447], [36.9047, 138.1621]]}]},
-    {"id": "akakura-kanko", "name": "Akakura Kanko", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
+    {"id": "akakura-kanko", "name": "Akakura Kanko", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
      "center": [36.8898, 138.1572], "lift_bbox": [36.880, 138.135, 36.899, 138.172],
      "extra_points": [[36.8924, 138.1302, "Maeyama (GSI label)"], [36.8836, 138.1195, "Akakura-yama (GSI label)"]]},
-    {"id": "ikenotaira", "name": "Ikenotaira", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
+    {"id": "akakura-onsen", "name": "Akakura Onsen", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
+     "center": [36.8985, 138.1700], "lift_bbox": [36.894, 138.160, 36.906, 138.186]},
+    {"id": "ikenotaira", "name": "Ikenotaira", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
      "center": [36.8748, 138.1575], "lift_bbox": [36.866, 138.130, 36.880, 138.178]},
-    {"id": "suginohara", "name": "Suginohara", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
+    {"id": "suginohara", "name": "Suginohara", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
      "center": [36.8598, 138.1384], "lift_bbox": [36.846, 138.100, 36.880, 138.166],
      "extra_points": [[36.8924, 138.1028, "Mitahara-yama (GSI label)"]]},
 

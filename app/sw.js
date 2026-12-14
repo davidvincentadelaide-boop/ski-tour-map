@@ -1,7 +1,7 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261214095432';
+const VERSION = 'shell-20261214100523';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261214095432';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261214100523';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
@@ -19,6 +19,9 @@ self.addEventListener('activate', (e) => {
 });
 
 const isTile = (u) => u.hostname === 'cyberjapandata.gsi.go.jp' || u.pathname.includes('/data/contours/');
+
+// Weak mountain signal can leave a request hanging for a minute. Give the network a few seconds, then use storage.
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -45,7 +48,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const t = await caches.open(TILE_CACHE);
       try {
-        const r = await fetch(req, { cache: 'no-cache' });
+        const r = await withTimeout(fetch(req, { cache: 'no-cache' }), 4000);
         if (r.ok && await t.match(req.url, { ignoreSearch: true })) await t.put(req.url, r.clone());
         return r;
       } catch (err) { return (await t.match(req.url, { ignoreSearch: true })) || (await caches.match(req, { ignoreSearch: true })) || new Response('', { status: 504 }); }
@@ -58,7 +61,7 @@ self.addEventListener('fetch', (e) => {
       const c = await caches.open(VERSION);
       if (req.mode === 'navigate') {
         // Network first for the page so updates arrive; fall back to the cached shell offline.
-        try { const r = await fetch(req); return r; } catch (err) { return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || (await c.match('./')); }
+        try { const r = await withTimeout(fetch(req), 3000); return r; } catch (err) { return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || (await c.match('./')); }
       }
       // Exact match only, so a new page never gets an old style.css or app.js; offline, fall back to any cached copy.
       const hit = await c.match(req);

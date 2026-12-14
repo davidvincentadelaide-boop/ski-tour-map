@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214095432"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214100523"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -143,3 +143,8 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 #slopelegend .sw { flex-wrap: nowrap; margin: 1px 0 0; white-space: nowrap; }
 #slopelegend .hint2 { margin-top: 3px; max-width: 300px; }
 .sw-ic.area { background: #fff; border: 3px dotted #0b2545; border-radius: 8px; }
+.dotkey { display:inline-block; width:18px; height:0; border-top:4px dotted #0b2545; vertical-align:middle; margin-right:4px; }
+.helpbody h3 { font-size: 15px; margin: 12px 0 4px; color: #0b2545; }
+.helpbody ol, .helpbody ul { padding-left: 20px; margin: 4px 0; }
+.helpbody li { margin: 5px 0; line-height: 1.4; font-size: 14px; }
+.linkbtn { display: block; width: 100%; margin-top: 8px; min-height: 44px; background: none; border: 0; color: #0b5cad; font-size: 16px; text-decoration: underline; }

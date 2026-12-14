@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214095432">
+<link rel="stylesheet" href="style.css?v=20261214100523">
 </head>
 <body>
 <script>
@@ -69,7 +69,7 @@
     <div id="ro-awake" class="bad" hidden>Screen kept on: uses more battery</div>
     </div>
   </div>
-  <div id="inforow"><div id="scalehost"></div><div id="attrib"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="#" id="attrib-more" aria-label="Sources and safety note">ⓘ</a></div></div>
+  <div id="inforow"><div id="scalehost"></div><div id="attrib"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="#" id="attrib-more" aria-label="How to use, sources and limits">ⓘ</a></div></div>
 </div>
 
 <!-- slope legend (always visible while slope shading is on) -->
@@ -96,9 +96,11 @@
       <li>Contour lines are computer-generated from GSI elevation data and can be wrong.</li>
       <li>GPS position can be off by tens of metres. Check the ± value.</li>
       <li><strong>GPS stops when the screen locks</strong> or you switch apps. This app can't track in your pocket.</li>
+      <li><span class="dotkey" aria-hidden="true"></span> The navy dotted line is an <strong>approximate ski area from OpenStreetMap, not the patrolled boundary</strong>. Inside it does not mean in bounds; follow the resort's signs, ropes and gates.</li>
       <li>Download your areas on wifi before you go (<b>Offline</b> button, bottom right), then test in airplane mode.</li>
     </ul>
     <button id="intro-ok" class="primary">I understand, start GPS</button>
+    <button id="intro-help" class="linkbtn">How to use</button>
   </div>
 </div>
 
@@ -162,6 +164,42 @@
   </div>
 </div>
 
+<div id="help" class="modal" hidden>
+  <div class="card wide">
+    <div class="cardhead"><h2>How to use</h2><button class="close" data-close="help">✕</button></div>
+    <div class="helpbody">
+      <h3>Before you leave home</h3>
+      <ol>
+        <li>Add the app to your Home Screen (Share, then Add to Home Screen) and always open it from there.</li>
+        <li>On wifi, tap <b>Offline</b>, tick each area you need and tap <b>Download selected</b>. Keep the app open with the screen on until every area says <b>Fully stored ✓</b>. It can take a while.</li>
+        <li>Turn on airplane mode, close the app fully, reopen it, and check each area: photo, contours, lifts, runs and the ski area outline.</li>
+        <li>Each time you're on wifi during the trip, open the app once to pick up updates, then tap <b>Offline</b>, <b>Check all</b>. A red bar at the top means something is missing: tap <b>Download / resume</b>.</li>
+        <li>Keep a few GB free on the phone. If it runs short of space, iOS may clear stored maps.</li>
+      </ol>
+      <h3>On the hill</h3>
+      <ul>
+        <li><b>Layers</b>: Satellite (aerial photo), Terrain (pale topo), Blend (photo with shading); contour strength; Lifts &amp; runs; Guide notes and gates; Ski area outline; Slope angle.</li>
+        <li><b>North</b>: if the map is turned, tap to put north up. Tap again for heading up (the map turns as you turn). Turn the map yourself with two fingers.</li>
+        <li><b>Me</b>: centre on your position. The ± figure is the GPS error; bigger is worse.</li>
+        <li><b>Lines</b>: <i>Draw a line</i> (tap points on the map, it shows the length) or <i>Import GPX</i> from Files. Lines stay on the phone and work offline.</li>
+        <li><b>Awake</b>: keeps the screen on so GPS keeps going. Uses a lot of battery.</li>
+        <li><b>Share</b>: your coordinates as a text message, for a rescue call or your group.</li>
+        <li><b>Offline</b>: what's stored, how much space it uses, and download or check areas.</li>
+        <li>Tap a guide point or gate to read its note. Tap the position panel at the bottom left for more detail.</li>
+      </ul>
+      <h3>Limits</h3>
+      <ul>
+        <li><b>This is a map, not a safety tool.</b> It has no avalanche rating, snowpack or route advice.</li>
+        <li>Slope angle shows steepness only, not avalanche risk.</li>
+        <li>The navy dotted ski area outline is approximate, drawn by OpenStreetMap volunteers. It is <b>not the patrolled boundary</b>. Inside the line does not mean in bounds; follow the resort's signs, ropes and gates.</li>
+        <li>GPS can be off by tens of metres, more in trees and steep gullies. It stops when the screen locks or you switch apps.</li>
+        <li>Cold drains the battery fast and can shut the phone down early. Keep it in an inner pocket and carry a power bank.</li>
+      </ul>
+      <p class="small"><a href="#" id="help-sources">Map sources and terms</a></p>
+    </div>
+  </div>
+</div>
+
 <div id="sources" class="modal" hidden>
   <div class="card wide">
     <div class="cardhead"><h2>Map sources</h2><button class="close" data-close="sources">✕</button></div>
@@ -181,12 +219,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214095432"></script>
+<script src="app.js?v=20261214100523"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214095432';
+  var V = '20261214100523';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

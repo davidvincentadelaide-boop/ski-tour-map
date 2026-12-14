@@ -195,7 +195,8 @@ def _metres(g, lat0):
 # Words that pick each resort's own landuse=winter_sports polygon out of its neighbours' (checked against the OSM names).
 OUTLINE_KEY = {"Hakuba Cortina": "Cortina", "Hakuba Norikura": "Norikura", "Tsugaike": "Tsugaike", "Happo One": "Happo",
                "Hakuba 47": "47", "Goryu": "Goryu", "Madarao": "Madarao Kogen", "Tangram": "Tangram", "Seki Onsen": "Seki",
-               "Akakura Kanko": "Akakura Kanko", "Ikenotaira": "Ikenotaira", "Suginohara": "Suginohara", "Lotte Arai": "ARAI"}
+               "Akakura Kanko": "Akakura Kanko", "Ikenotaira": "Ikenotaira", "Suginohara": "Suginohara", "Lotte Arai": "ARAI",
+               "Hakuba Iwatake": "Iwatake", "Akakura Onsen": "Akakura Onsen"}
 
 
 def ski_area_fit(r, feats, skiareas):
