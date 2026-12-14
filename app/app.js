@@ -407,7 +407,18 @@ function onPos(p) {
   renderReadout(); lookupDem(me.lon, me.lat); checkCoverage();
 }
 /* Warn when the GPS point is outside every fully downloaded area (map may be blank offline). */
-let areaPolys = null;
+let areaPolys = null, covState = null, mapEle = null, gpsErr = null;
+/* One compact line by default; tap the readout for coordinates, GPS altitude and compass detail. */
+function renderLine() {
+  const el = document.getElementById('ro-line'); if (!el) return;
+  if (!me) { el.innerHTML = gpsErr ? `<span class="bad">${gpsErr}</span>` : 'GPS: waiting…'; return; }
+  const age = Math.round((Date.now() - lastFixAt) / 1000);
+  const acc = `<span class="${me.acc > 30 ? 'bad' : ''}">±${Math.round(me.acc)} m</span>`;
+  const stale = age > 10 ? ` <span class="bad">${age}s old</span>` : '';
+  if (covState === 'out') { el.innerHTML = `<span class="bad">Outside map areas</span> · ${acc}${stale}`; return; }
+  const ele = mapEle != null ? `${Math.round(mapEle).toLocaleString()} m` : 'Elevation n/a';
+  el.innerHTML = `${ele} · ${acc}${stale}${covState === 'partial' ? ' · <span class="bad">not downloaded</span>' : ''}`;
+}
 function inRing(pt, ring) {
   let ins = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -423,10 +434,12 @@ async function checkCoverage() {
   const inside = areaPolys.filter(f => inRing(pt, f.geometry.coordinates[0]));
   const stored = inside.some(f => { const st = areaState[f.properties.id]; return st && st.total && st.present === st.total; });
   const el = document.getElementById('ro-cov');
+  covState = stored ? 'ok' : (inside.length ? 'partial' : 'out'); renderLine();
   el.hidden = stored;
   el.textContent = inside.length ? 'This area is not fully downloaded: the map may be blank offline here.' : 'You are outside the downloaded map areas: no contours or offline map here.';
 }
 function onPosErr(e) {
+  gpsErr = e.code === 1 ? 'GPS off: allow Location in Settings' : 'GPS: no fix yet'; renderLine();
   document.getElementById('ro-pos').innerHTML = `<span class="bad">GPS: ${e.code === 1 ? 'permission denied. Allow Location for this app in Settings.' : e.message || 'no fix'}</span>`;
 }
 function updateHeading() {
@@ -441,6 +454,7 @@ function updateHeading() {
 }
 function renderReadout() {
   if (!me) return;
+  gpsErr = null; renderLine();
   const age = Math.round((Date.now() - lastFixAt) / 1000);
   const accCls = me.acc > 30 ? 'bad' : '';
   document.getElementById('ro-pos').innerHTML = `${me.lat.toFixed(5)}, ${me.lon.toFixed(5)} <span class="${accCls}">±${Math.round(me.acc)} m</span>${age > 10 ? ` <span class="bad">(${age}s old)</span>` : ''}`;
@@ -556,9 +570,11 @@ async function lookupDem(lon, lat) {
     const d = await demTile(name, z, x, y); if (!d) continue;
     const h = demAt(d, Math.min(255, Math.floor((fx - x) * 256)), Math.min(255, Math.floor((fy - y) * 256)));
     if (h == null) continue;
+    mapEle = h; renderLine();
     document.getElementById('ro-map').textContent = `Map elevation ${Math.round(h).toLocaleString()} m (${label}, at GPS point)`;
     return;
   }
+  mapEle = null; renderLine();
   document.getElementById('ro-map').textContent = 'Map elevation: not stored here';
 }
 
@@ -712,6 +728,8 @@ async function init() {
   document.getElementById('btn-slope').onclick = () => { showSlope = !showSlope; applyMode(); };
   document.getElementById('btn-awake').onclick = () => setAwake(!awake);
   document.getElementById('btn-share').onclick = openShare;
+  const ro = document.getElementById('readout');
+  ro.onclick = () => { const m = document.getElementById('ro-more'); m.hidden = !m.hidden; ro.setAttribute('aria-expanded', String(!m.hidden)); };
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 

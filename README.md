@@ -262,7 +262,7 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Imagery** is GSI's latest seamless aerial photo, mostly snow-free and from mixed survey years, with visible seams between source photos. Beyond zoom 18 the photo is enlarged (blurry); contours stay sharp to zoom 20.
 - **Terrain layer** detail stops at zoom 16 (hillshade) and 15 (relief), which are GSI's own maximums. Beyond that it's enlarged, with sharp contours on top.
 - **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`), converted from magnetic to true north with GSI's declination table. Phone compasses drift near metal, cars and lift pylons: check against the map.
-- **Off-map warning.** The readout warns in orange when your GPS position is outside every fully downloaded area.
+- **Readout.** One compact line: map elevation and GPS accuracy, or "Outside map areas" in orange when you're beyond every downloaded area. Tap it for coordinates, GPS altitude, the elevation source and compass detail. Credits sit on one line at the bottom; ⓘ opens sources and the safety note.
 - **GPS altitude** from the phone is less reliable than the *map elevation* line, which reads the stored DEM under the GPS dot. Both are shown.
 - **Storage.** iOS can evict website data that isn't used for a while. A Home Screen web app gets more protection, and the app asks for persistent storage, but iOS decides [?]. Open the storage panel the night before a tour: anything missing shows in red.
 - **Downloads** happen only while the app is open in front, on wifi. There's no background download on iOS.

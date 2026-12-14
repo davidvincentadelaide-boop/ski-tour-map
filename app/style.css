@@ -59,8 +59,11 @@ button:disabled { opacity: .45; }
 .line-item .nm { flex: 1; }
 .line-item button { background: #eee; padding: 6px 10px; font-size: 13px; }
 
-#attrib { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 8px calc(env(safe-area-inset-bottom) + 3px); font-size: 11px; background: rgba(255,255,255,.75); color: #222; }
-#attrib a { color: #0a4fa8; }
+/* credits: one line, no band; only the text has a backing */
+#attrib { position: absolute; left: 4px; right: 4px; bottom: env(safe-area-inset-bottom); font-size: 10px; line-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; color: #222; }
+#attrib > span { background: rgba(255,255,255,.78); padding: 1px 5px; border-radius: 4px; pointer-events: auto; }
+#attrib a { color: #0a4fa8; text-decoration: none; }
+#attrib-more { font-size: 12px; padding: 0 3px; }
 
 /* GPS marker */
 .me { width: 22px; height: 22px; position: relative; }
@@ -72,8 +75,11 @@ button:disabled { opacity: .45; }
 .chip { background: rgba(255,255,255,.95); padding: 8px 12px; min-height: 40px; }
 .chip.on { background: #1b1b1b; color: #fff; }
 /* keep the scale bar clear of the readout and the credits */
-.maplibregl-ctrl-bottom-left { bottom: calc(env(safe-area-inset-bottom) + 22px); }
-#readout { bottom: calc(env(safe-area-inset-bottom) + 50px); }
+.maplibregl-ctrl-bottom-left { bottom: calc(env(safe-area-inset-bottom) + 12px); }
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: 0 0 4px 6px; }
+#readout { bottom: calc(env(safe-area-inset-bottom) + 38px); padding: 4px 9px; font-size: 13px; border-radius: 8px; cursor: pointer; max-width: calc(100vw - 72px); }
+#ro-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ro-more { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,.25); font-size: 12px; }
 
 .gnote p { margin: 4px 0; font-size: 13px; }
 .gnote .small { color: #555; font-size: 11px; }
@@ -88,5 +94,5 @@ button:disabled { opacity: .45; }
 .btnlink.primary { background: #0a62d0; color: #fff; font-weight: 600; }
 .card.tall { height: calc(100vh - 40px); display: flex; flex-direction: column; }
 #guideframe { flex: 1; width: 100%; border: 0; border-radius: 8px; }
-#rightbtns { bottom: calc(env(safe-area-inset-bottom) + 96px); }
+#rightbtns { bottom: calc(env(safe-area-inset-bottom) + 30px); }
 #rightbtns button { width: 46px; height: 46px; }

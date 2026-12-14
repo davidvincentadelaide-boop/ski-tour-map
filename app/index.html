@@ -44,13 +44,16 @@
 </div>
 
 <!-- GPS readout -->
-<div id="readout">
+<div id="readout" role="button" tabindex="0" aria-expanded="false" title="Tap for coordinates and details">
+  <div id="ro-line">GPS: waiting…</div>
+  <div id="ro-more" hidden>
   <div id="ro-pos">GPS: waiting…</div>
   <div id="ro-alt"></div>
   <div id="ro-map"></div>
   <div id="ro-cov" class="bad" hidden></div>
   <div id="ro-head"></div>
   <div id="ro-awake" class="bad" hidden>Screen kept on: uses more battery</div>
+  </div>
 </div>
 
 <!-- slope legend (always visible while slope shading is on) -->
@@ -109,11 +112,7 @@
   </div>
 </div>
 
-<div id="attrib">
-  <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル (GSI)</a>
-  · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-  · <a href="#" id="attrib-more">sources</a> · Not a safety tool
-</div>
+<div id="attrib"><span><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="#" id="attrib-more" aria-label="Sources and safety note">ⓘ</a></span></div>
 <div id="share" class="modal" hidden>
   <div class="card">
     <div class="cardhead"><h2>My position</h2><button class="close" data-close="share">✕</button></div>
