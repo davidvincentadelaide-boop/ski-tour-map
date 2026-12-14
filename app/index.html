@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261214064917">
 </head>
 <body>
 <div id="map"></div>
@@ -24,17 +24,17 @@
   <div id="warnbar" hidden></div>
 </div>
 <div id="topright">
-  <button id="btn-layers" class="iconbtn" title="Map layers" aria-label="Map layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg></button>
-  <button id="btn-compass" class="iconbtn" title="Tap: north up. Tap again: heading up" aria-label="Compass: north up or heading up"><svg id="needle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 15.5 12h-7L12 2.5Z" fill="#d32f2f" stroke="none"/><path d="M12 21.5 8.5 12h7L12 21.5Z" fill="#333" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="#fff" stroke="none"/></svg></button>
+  <button id="btn-layers" class="iconbtn" title="Map layers" aria-label="Map layers"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg><span class="lab">Layers</span></button>
+  <button id="btn-compass" class="iconbtn" title="Tap: north up. Tap again: heading up" aria-label="Compass: north up or heading up"><svg id="needle" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2.5 15.5 12h-7L12 2.5Z" fill="#d32f2f" stroke="none"/><path d="M12 21.5 8.5 12h7L12 21.5Z" fill="#333" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="#fff" stroke="none"/></svg><span class="lab">North</span></button>
 </div>
 
 <!-- right-hand tools: one solid strip, line icons, 44 px targets -->
 <div id="rightbtns">
-  <button id="btn-centre" title="Centre on me" aria-label="Centre on me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg></button>
-  <button id="btn-lines" title="Lines: import GPX or draw" aria-label="Lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>
-  <button id="btn-awake" title="Keep screen on" aria-label="Keep screen on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3"/><circle cx="12" cy="10" r="2.5"/></svg></button>
-  <button id="btn-share" title="Share my position" aria-label="Share my position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5.5 11.5v9h13v-9"/></svg></button>
-  <button id="btn-storage" title="Offline storage" aria-label="Offline storage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 20.5h16"/></svg><span id="storage-badge" hidden>!</span></button>
+  <button id="btn-centre" title="Centre on me" aria-label="Centre on me"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg><span class="lab">Me</span></button>
+  <button id="btn-lines" title="Lines: import GPX or draw" aria-label="Lines"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg><span class="lab">Lines</span></button>
+  <button id="btn-awake" title="Keep screen on" aria-label="Keep screen on"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3"/><circle cx="12" cy="10" r="2.5"/></svg><span class="lab">Awake</span></button>
+  <button id="btn-share" title="Share my position" aria-label="Share my position"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5.5 11.5v9h13v-9"/></svg><span class="lab">Share</span></button>
+  <button id="btn-storage" title="Offline storage" aria-label="Offline storage"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 20.5h16"/></svg><span class="lab">Offline</span><span id="storage-badge" hidden>!</span></button>
 </div>
 
 <!-- bottom-left: position line, scale and credits in one block -->
@@ -77,7 +77,7 @@
       <li>Contour lines are computer-generated from GSI elevation data and can be wrong.</li>
       <li>GPS position can be off by tens of metres. Check the ± value.</li>
       <li><strong>GPS stops when the screen locks</strong> or you switch apps. This app can't track in your pocket.</li>
-      <li>Download your areas on wifi before you go (⬇ button), then test in airplane mode.</li>
+      <li>Download your areas on wifi before you go (<b>Offline</b> button, bottom right), then test in airplane mode.</li>
     </ul>
     <button id="intro-ok" class="primary">I understand, start GPS</button>
   </div>
@@ -161,6 +161,21 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=20261214064917"></script>
+<script>
+/* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
+   drop the service worker and reload once (online only). Stored map tiles are kept. */
+(function () {
+  var V = '20261214064917';
+  addEventListener('load', function () {
+    var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
+    if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;
+    sessionStorage.setItem('heal', V);
+    navigator.serviceWorker.getRegistrations()
+      .then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })
+      .then(function () { location.reload(); });
+  });
+})();
+</script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+window.APP_BUILD = '20261214064917';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -723,7 +724,7 @@ function dms(v, pos, neg) {
 }
 function openShare() {
   const box = document.getElementById('sh-body'), sms = document.getElementById('sh-sms');
-  if (!me) { box.innerHTML = '<p class="big">No GPS fix yet.</p><p class="hint">Tap ◎ and wait for the blue dot, ideally with a clear view of the sky.</p>'; sms.hidden = true; show('share'); return; }
+  if (!me) { box.innerHTML = '<p class="big">No GPS fix yet.</p><p class="hint">Tap <b>Me</b> and wait for the blue dot, ideally with a clear view of the sky.</p>'; sms.hidden = true; show('share'); return; }
   const age = Math.round((Date.now() - lastFixAt) / 1000);
   const dec = `${me.lat.toFixed(5)}, ${me.lon.toFixed(5)}`;
   const ele = document.getElementById('ro-map').textContent.replace(/ \(.*$/, '');
@@ -837,5 +838,7 @@ async function init() {
   setTimeout(async () => { await checkAll(); }, 1500);
 }
 
+// iOS Safari: stop its own pinch/rotate gesture handling so MapLibre gets two-finger rotate.
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
 init();

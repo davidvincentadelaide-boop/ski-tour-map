@@ -14,6 +14,7 @@ drawing. Install it from Safari to the Home Screen. No App Store and no Mac need
 |---|---|
 | `resorts.json` | The resort list. **Adding a resort = adding one entry.** |
 | `build/build.py` | Build script: area outlines, contour vector tiles, per-area download manifests, size report |
+| `build/bump-version.sh` | Sets one build number in `sw.js`, the `?v=` on `style.css` and `app.js`, and the self-repair check. Run before committing app changes |
 | `build/osm.py` | OpenStreetMap lifts & runs extract (called by `build.py`, or run on its own) |
 | `build/report.md`, `build/osm-report.md` | Generated tile counts, sizes and lift/run coverage |
 | `app/` | The web app (static files, which is what gets hosted) |
@@ -175,9 +176,9 @@ route lines were added: draw your own or import a GPX. Items the guide names but
 - **True-north compass:** the iPhone compass is magnetic. The heading cone subtracts the local
   declination from GSI's 2020.0 table (`app/data/declination.json`, 7°40′ to 8°20′ W here;
   source: 国土地理院 磁気図2020.0年値 偏角一覧, 国土地理院技術資料, no application needed).
-- **Keep screen on** (phone icon) uses the Screen Wake Lock API so GPS keeps running while you navigate.
+- **Awake** (keep screen on) uses the Screen Wake Lock API so GPS keeps running while you navigate.
   If iOS refuses it, the app says so and suggests Auto-Lock: Never. It costs battery.
-- **Share position** (share icon) shows large decimal and degrees-minutes-seconds coordinates, accuracy and map
+- **Share** (share position) shows large decimal and degrees-minutes-seconds coordinates, accuracy and map
   elevation, with **Text message** (SMS can get out on weak signal) and **Copy**. Nothing is sent
   unless you tap. Japan emergency: 110 police, 119 fire/ambulance/rescue.
 - **Guide** notes open in a panel over the map, so the map and GPS keep running.
@@ -209,7 +210,7 @@ Do this **at home or the hotel on wifi**, before you head into the mountains.
 3. Open **Ski Map** from the Home Screen (not from Safari: a Home Screen app keeps its own storage).
 4. Read the first screen and tap **I understand, start GPS**. Allow **location** ("While Using the App"). When asked about motion and orientation, allow it too: that turns on the compass heading cone.
 5. In iPhone **Settings → Privacy & Security → Location Services → Safari Websites** (or the Ski Map app entry), make sure **Precise Location** is on.
-6. Tap the **download icon** (bottom of the right-hand strip). Tick the areas you want, tap **Download selected**, and keep the app open with the screen on (the app asks iOS to keep the screen awake while downloading). Wait until every ticked area shows **Fully stored ✓**. If any shows **MISSING**, tap **Download / resume** again.
+6. Tap **Offline** (bottom of the right-hand strip). Tick the areas you want, tap **Download selected**, and keep the app open with the screen on (the app asks iOS to keep the screen awake while downloading). Wait until every ticked area shows **Fully stored ✓**. If any shows **MISSING**, tap **Download / resume** again.
 7. **Test before you go:** turn on **Airplane Mode** (wifi off too), force-quit the app, reopen it, and check that Satellite, Terrain, Blend and Lifts & runs all draw at your resort. Then walk outside: the blue dot should move.
 
 To update after a rebuild, open the app on wifi: the new version loads on the next launch. Stored
@@ -218,10 +219,10 @@ tiles are kept.
 ## Using it
 
 - **Resort switcher** (top left) jumps to any of the 13 resorts.
-- **Layers** (stacked-squares icon, top right) opens a sheet with the base map (**Satellite / Terrain / Blend**), the contour slider and switches for Lifts & runs, Guide notes and Slope angle. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain.
+- **Layers** (top right) opens a sheet with the base map (**Satellite / Terrain / Blend**), the contour slider and switches for Lifts & runs, Guide notes and Slope angle. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain.
 - **Lifts & runs** overlays OSM lifts (yellow with end-station dots, named) and runs coloured by OSM difficulty with a white outline: green easy, red intermediate, black advanced/expert/freeride, grey when OSM has no difficulty. Ski roads and cat tracks are dashed: OSM `piste:type=connection` (dark; only one is mapped in these areas) and easy runs whose name says road (林道, 迂回路, ロード, Road, Traverse, Connection; green). Most ski roads here are mapped as plain easy runs, so many stay solid. Names use English where OSM has it, otherwise Japanese. OSM difficulty in Japan is patchy. It works on every layer.
-- **Centre** (target icon) centres on you and follows until you pan.
-- **Rotation and compass.** Two fingers rotate the map. The compass button (top right) shows which way north is. Tap it on a rotated map to snap back to north up. Tap it on a north-up map for **heading up**: the button turns blue and the map turns as you turn, using the compass (or GPS course when moving). Tap again to return to north up. Rotating by hand also leaves heading up.
+- Every button has a short label under its icon. **Me** centres on you and follows until you pan.
+- **Rotation and compass.** Two fingers rotate the map. The **North** button (top right) has a needle that shows which way north is. Tap it on a rotated map to snap back to north up. Tap it on a north-up map for **heading up**: the button turns blue and the map turns as you turn, using the compass (or GPS course when moving). Tap again to return to north up. Rotating by hand also leaves heading up.
 - The readout shows position, **± accuracy in metres** (amber above 30 m), GPS altitude, and the **map elevation** under the dot from the stored GSI DEM.
 - **✎ Lines:** *Import GPX* (tracks, routes, or waypoints in order) or *Draw a line* (tap points, Undo, Save). Lines are saved on the phone, work offline, and show on every layer.
 - A **red bar** at the top warns if any downloaded or ticked area has missing tiles.
@@ -275,3 +276,11 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Contours stop at the dashed area outline**, so outside a downloaded area you get photo and terrain shading only.
 - **Not verified on a real iPhone by me.** Testing ran in headless Chromium with the network cut and GPS simulated. Real-device checks (Safari install, airplane mode, real GPS, iOS storage behaviour) are the steps in *Install on iPhone* above.
 
+## Updates and the service worker
+
+The page is fetched from the network first, while `style.css` and `app.js` carry a `?v=<build>` and the
+service worker only serves an exact match from its cache, so a new page can't be paired with an old
+stylesheet or script. (Before build 20261214, an older worker could do exactly that: iPhones showed black
+icon shapes, no Layers or North button and no two-finger rotate.) As a safety net, `index.html` checks
+that the stylesheet and script it got carry its own build number; if not, and the phone is online, it
+removes the service worker and reloads once. Stored map tiles are kept.

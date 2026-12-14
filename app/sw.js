@@ -1,8 +1,9 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261214055626';
+const VERSION = 'shell-20261214064917';
 const TILE_CACHE = 'tiles-v1';
+const ASSET_V = '20261214064917';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
-  './', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest',
+  './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'fonts/Noto Sans Regular/0-255.pbf',
   'data/areas.json', 'data/resorts.geojson', 'data/guide.json', 'data/declination.json', 'guide.html',
@@ -45,9 +46,10 @@ self.addEventListener('fetch', (e) => {
         // Network first for the page so updates arrive; fall back to the cached shell offline.
         try { const r = await fetch(req); return r; } catch (err) { return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || (await c.match('./')); }
       }
-      const hit = await c.match(req, { ignoreSearch: true });
+      // Exact match only, so a new page never gets an old style.css or app.js; offline, fall back to any cached copy.
+      const hit = await c.match(req);
       if (hit) return hit;
-      try { return await fetch(req); } catch (err) { return new Response('', { status: 504 }); }
+      try { return await fetch(req); } catch (err) { return (await c.match(req, { ignoreSearch: true })) || new Response('', { status: 504 }); }
     })());
   }
 });

@@ -1,4 +1,4 @@
-:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --build: "20261214064917"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #111; color: #111; }
@@ -77,9 +77,9 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
   -webkit-appearance: none; appearance: none; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 #warnbar { flex-basis: 100%; background: #b71c1c; color: #fff; padding: 6px 10px; border-radius: 10px; font-weight: 600; font-size: 13px; }
 #topright { position: absolute; top: calc(var(--sat) + 8px); right: calc(var(--sar) + 8px); display: flex; flex-direction: column; gap: 8px; }
-.iconbtn, #rightbtns button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: #fff; color: #111; position: relative; }
+.iconbtn, #rightbtns button { width: 48px; height: 52px; padding: 3px 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: #fff; color: #111; position: relative; }
 .iconbtn { border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-#needle { width: 30px; height: 30px; transition: transform .15s linear; }
+#needle { width: 26px; height: 26px; transition: transform .15s linear; }
 #btn-compass.on { background: #0a62d0; }
 #btn-compass.on #needle path:last-of-type { fill: #fff; }
 #rightbtns { position: absolute; right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + 12px); display: flex; flex-direction: column; background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.35); overflow: visible; }
@@ -127,3 +127,7 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 
 /* GPS position: blue dot, white ring, heading cone */
 .me .dot { inset: 2px; }
+.lab { font-size: 10px; line-height: 11px; font-weight: 700; letter-spacing: .01em; }
+#btn-compass.on .lab { color: #fff; }
+/* the map owns every touch gesture (iOS Safari would otherwise take pinch and rotate for page zoom) */
+#map, #map canvas { touch-action: none; }
