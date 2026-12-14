@@ -18,42 +18,39 @@
 <body>
 <div id="map"></div>
 
-<!-- top bar -->
+<!-- top bar: resort chip, layers and compass; everything else lives in the layers sheet -->
 <div id="topbar">
   <select id="resort" aria-label="Resort"></select>
-  <div id="layerseg" role="tablist">
-    <button data-layer="satellite">Satellite</button>
-    <button data-layer="terrain">Terrain</button>
-    <button data-layer="blend" class="on">Blend</button>
-  </div>
-  <button id="btn-osm" class="chip" title="Lifts and runs from OpenStreetMap">Lifts &amp; runs</button>
-  <button id="btn-guide" class="chip" title="Zone and gate notes from your powder guide">Guide</button>
-  <button id="btn-slope" class="chip" title="Slope angle shading (steepness only, not avalanche risk)">Slope</button>
-  <div id="blendrow"><label for="opacity">Contours</label><input id="opacity" type="range" min="0" max="100" value="85"><span id="opacityval">85%</span></div>
   <div id="warnbar" hidden></div>
 </div>
-
-<!-- right buttons -->
-<div id="rightbtns">
-  <button id="btn-centre" title="Centre on me" aria-label="Centre on me">◎</button>
-  <button id="btn-compass" title="Compass heading" aria-label="Enable compass">N</button>
-  <button id="btn-lines" title="Lines" aria-label="Lines">✎</button>
-  <button id="btn-awake" title="Keep screen on" aria-label="Keep screen on">☼</button>
-  <button id="btn-share" title="Share my position" aria-label="Share my position">⌖</button>
-  <button id="btn-storage" title="Offline storage" aria-label="Offline storage">⬇<span id="storage-badge" hidden>!</span></button>
+<div id="topright">
+  <button id="btn-layers" class="iconbtn" title="Map layers" aria-label="Map layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg></button>
+  <button id="btn-compass" class="iconbtn" title="Tap: north up. Tap again: heading up" aria-label="Compass: north up or heading up"><svg id="needle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 15.5 12h-7L12 2.5Z" fill="#d32f2f" stroke="none"/><path d="M12 21.5 8.5 12h7L12 21.5Z" fill="#333" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="#fff" stroke="none"/></svg></button>
 </div>
 
-<!-- GPS readout -->
-<div id="readout" role="button" tabindex="0" aria-expanded="false" title="Tap for coordinates and details">
-  <div id="ro-line">GPS: waiting…</div>
-  <div id="ro-more" hidden>
-  <div id="ro-pos">GPS: waiting…</div>
-  <div id="ro-alt"></div>
-  <div id="ro-map"></div>
-  <div id="ro-cov" class="bad" hidden></div>
-  <div id="ro-head"></div>
-  <div id="ro-awake" class="bad" hidden>Screen kept on: uses more battery</div>
+<!-- right-hand tools: one solid strip, line icons, 44 px targets -->
+<div id="rightbtns">
+  <button id="btn-centre" title="Centre on me" aria-label="Centre on me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg></button>
+  <button id="btn-lines" title="Lines: import GPX or draw" aria-label="Lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>
+  <button id="btn-awake" title="Keep screen on" aria-label="Keep screen on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+  <button id="btn-share" title="Share my position" aria-label="Share my position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5.5 11.5v9h13v-9"/></svg></button>
+  <button id="btn-storage" title="Offline storage" aria-label="Offline storage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 20.5h16"/></svg><span id="storage-badge" hidden>!</span></button>
+</div>
+
+<!-- bottom-left: position line, scale and credits in one block -->
+<div id="infobar">
+  <div id="readout" role="button" tabindex="0" aria-expanded="false" title="Tap for coordinates and details">
+    <div id="ro-line">GPS: waiting…</div>
+    <div id="ro-more" hidden>
+    <div id="ro-pos">GPS: waiting…</div>
+    <div id="ro-alt"></div>
+    <div id="ro-map"></div>
+    <div id="ro-cov" class="bad" hidden></div>
+    <div id="ro-head"></div>
+    <div id="ro-awake" class="bad" hidden>Screen kept on: uses more battery</div>
+    </div>
   </div>
+  <div id="inforow"><div id="scalehost"></div><div id="attrib"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="#" id="attrib-more" aria-label="Sources and safety note">ⓘ</a></div></div>
 </div>
 
 <!-- slope legend (always visible while slope shading is on) -->
@@ -111,7 +108,6 @@
   </div>
 </div>
 
-<div id="attrib"><span><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="#" id="attrib-more" aria-label="Sources and safety note">ⓘ</a></span></div>
 <div id="share" class="modal" hidden>
   <div class="card">
     <div class="cardhead"><h2>My position</h2><button class="close" data-close="share">✕</button></div>
@@ -128,6 +124,24 @@
   </div>
 </div>
 
+<!-- layers sheet -->
+<div id="layers" class="modal sheetwrap" hidden>
+  <div class="card sheet">
+    <div class="cardhead"><h2>Map layers</h2><button class="close" data-close="layers" aria-label="Close">✕</button></div>
+    <div class="lbl">Base map</div>
+    <div id="layerseg" role="tablist">
+      <button data-layer="satellite">Satellite</button>
+      <button data-layer="terrain">Terrain</button>
+      <button data-layer="blend" class="on">Blend</button>
+    </div>
+    <div id="blendrow"><label for="opacity">Contours</label><input id="opacity" type="range" min="0" max="100" value="85"><span id="opacityval">85%</span></div>
+    <div class="lbl">On top</div>
+    <button id="btn-osm" class="tog" title="Lifts and runs from OpenStreetMap"><span class="sw-ic lift"></span><span class="t">Lifts &amp; runs<small>OpenStreetMap. Colour = OSM difficulty, often patchy in Japan</small></span><span class="sw"></span></button>
+    <button id="btn-guide" class="tog" title="Zone and gate notes from your powder guide"><span class="sw-ic guide"></span><span class="t">Guide notes<small>Approximate points from your powder guide</small></span><span class="sw"></span></button>
+    <button id="btn-slope" class="tog" title="Slope angle shading (steepness only, not avalanche risk)"><span class="sw-ic slope"></span><span class="t">Slope angle<small>Steepness only, not avalanche risk</small></span><span class="sw"></span></button>
+  </div>
+</div>
+
 <div id="sources" class="modal" hidden>
   <div class="card wide">
     <div class="cardhead"><h2>Map sources</h2><button class="close" data-close="sources">✕</button></div>
@@ -136,7 +150,7 @@
       <li>Terrain: 地理院タイル 陰影起伏図 and 色別標高図 (GSI). 海域部は海上保安庁海洋情報部の資料を使用して作成.</li>
       <li>Contours: 地理院タイル（標高タイル（基盤地図情報数値標高モデル））を加工して作成. Made from GSI DEM5A/5B/5C/DEM10B by this app's build script, not by GSI.</li>
       <li>Lift extents used to size the download areas: 地理院地図Vector (GSI).</li>
-      <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted at build time from the Geofabrik Chubu extract. Lifts: yellow lines with a dot at each end station (white while slope shading is on, because the 30-35° band is yellow). Run colours: green easy, red intermediate, black advanced/expert/freeride, grey dashed = no difficulty in OSM. Run colours are OSM's tagged difficulty, not a judgement of conditions.</li>
+      <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted at build time from the Geofabrik Chubu extract. Lifts: yellow lines with a dot at each end station (white while slope shading is on, because the 30-35° band is yellow). Run colours: green easy, red intermediate, black advanced/expert/freeride, grey = no difficulty in OSM. Dashed lines are ski roads and cat tracks: tagged as such in OSM (dark), or easy runs whose name says road (林道, 迂回路, ロード, Road, Traverse, Connection; green). Most ski roads in Japan are mapped as plain easy runs, so many stay solid. Run colours are OSM's tagged difficulty, not a judgement of conditions, and OSM difficulty in Japan is patchy: some runs have the wrong colour or none.</li>
       <li>Guide points: from the user's own powder-guide notes (mainly Powderhounds), placed at named OSM lifts and runs. Approximate, unofficial. <a href="guide.html">Guide notes and sources</a>.</li>
       <li>Slope shading: computed on your phone from GSI elevation tiles (DEM5A, DEM10B), 地理院タイル（標高タイル）を加工して作成. Steepness only, not avalanche risk.</li>
       <li>Compass declination: GSI 磁気図2020.0年値 偏角一覧 (国土地理院技術資料). The compass cone shows true north.</li>

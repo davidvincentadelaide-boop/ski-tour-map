@@ -45,10 +45,11 @@ const idb = (() => {
 
 /* ------------------------------------------------------------ map style */
 const RUN_COLOR = ['match', ['get', 'difficulty'], 'easy', '#1e9e3a', 'intermediate', '#d32f2f', 'advanced', '#000000', '#777777'];
-const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-lift-casing', 'osm-lift', 'osm-lift-end', 'osm-run-label', 'osm-lift-label'];
+const OSM_LAYERS = ['osm-run-area', 'osm-run-casing', 'osm-run', 'osm-run-unknown', 'osm-road-casing', 'osm-road', 'osm-lift-casing', 'osm-lift', 'osm-lift-end', 'osm-run-label', 'osm-lift-label'];
 let showOsm = LS.getItem('osm') !== '0';
 let showGuide = LS.getItem('guide') === '1';
 const GUIDE_LAYERS = ['guide-pt', 'guide-label'];
+const ROAD_NAME = /林道|迂回路|ロード|\b[Rr]oad\b|\b[Tt]raverse\b|\b[Cc]onnection\b/;
 const LIFT_COLOR = '#ffd60a';
 const GUIDE_COLOR = ['match', ['get', 'kind'], 'gate', '#b35c00', 'nogo', '#444444', 'info', '#6a3d9a', 'beginner', '#3d6f8f', '#2f6ea5'];
 const GUIDE_TAG = { zone: 'Zone', gate: 'Gate', nogo: 'No-go', info: 'Info', beginner: 'Beginner area' };
@@ -102,12 +103,20 @@ function buildStyle() {
         paint: { 'fill-color': RUN_COLOR, 'fill-opacity': 0.12 } },
       { id: 'osm-run-casing', type: 'line', source: 'osm', filter: ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 16, 4, 20, 6] } },
-      { id: 'osm-run', type: 'line', source: 'osm', filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['!=', ['get', 'difficulty'], 'unknown']],
+        paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 15, 5, 18, 7.5, 20, 9] } },
+      { id: 'osm-run', type: 'line', source: 'osm', filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['!=', ['get', 'difficulty'], 'unknown'], ['!', ['to-boolean', ['get', 'road']]]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': RUN_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 16, 2.2, 20, 3.5] } },
+        paint: { 'line-color': RUN_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 15, 2.6, 18, 4, 20, 5] } },
       { id: 'osm-run-unknown', type: 'line', source: 'osm', filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['==', ['get', 'difficulty'], 'unknown']],
-        paint: { 'line-color': '#777777', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 16, 2.2, 20, 3.5], 'line-dasharray': [2, 2] } },
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#6e6e6e', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 15, 2.6, 18, 4, 20, 5] } },
+      // ski roads / cat tracks (OSM piste:type=connection): dashed, so they don't read as runs
+      { id: 'osm-road-casing', type: 'line', source: 'osm', minzoom: 13, filter: ['==', ['get', 'kind'], 'connection'],
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2.5, 18, 5.5, 20, 7] } },
+      { id: 'osm-road', type: 'line', source: 'osm', filter: ['any', ['==', ['get', 'kind'], 'connection'], ['to-boolean', ['get', 'road']]],
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': ['case', ['to-boolean', ['get', 'road']], RUN_COLOR, '#222222'], 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.2, 18, 2.6, 20, 3.2], 'line-dasharray': [2.5, 1.5] } },
       { id: 'osm-lift-casing', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'lift'],
         layout: { 'line-cap': 'round' },
         paint: { 'line-color': '#1a1206', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3.2, 15, 5, 18, 7, 20, 8] } },
@@ -117,10 +126,10 @@ function buildStyle() {
       { id: 'osm-lift-end', type: 'circle', source: 'osm', minzoom: 13, filter: ['==', ['get', 'kind'], 'lift_end'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 16, 5, 20, 7], 'circle-color': LIFT_COLOR,
           'circle-stroke-color': '#1a1206', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 2.5] } },
-      { id: 'osm-run-label', type: 'symbol', source: 'osm', minzoom: 14, filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['!=', ['get', 'name'], '']],
+      { id: 'osm-run-label', type: 'symbol', source: 'osm', minzoom: 13.5, filter: ['all', ['in', ['get', 'kind'], ['literal', ['run', 'run_area']]], ['!=', ['get', 'name'], '']],
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 18, 14, 20, 16], 'symbol-spacing': 300, 'text-max-angle': 40, 'text-keep-upright': true },
-        paint: { 'text-color': RUN_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13.5, 11.5, 18, 14.5, 20, 16], 'symbol-spacing': 260, 'text-max-angle': 40, 'text-keep-upright': true, 'text-padding': 1 },
+        paint: { 'text-color': RUN_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2.4 } },
       { id: 'osm-lift-label', type: 'symbol', source: 'osm', minzoom: 13, filter: ['all', ['==', ['get', 'kind'], 'lift'], ['!=', ['get', 'name'], '']],
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 13, 12, 18, 15, 20, 17], 'symbol-spacing': 400, 'text-max-angle': 30, 'text-keep-upright': true, 'text-offset': [0, -1] },
@@ -373,6 +382,9 @@ async function loadOsm() {
     if (!f.startsWith('data/osm/')) continue;
     try { const r = await fetch(BASE + f); if (r.ok) feats.push(...(await r.json()).features); } catch (e) {}
   }
+  // Ski roads: OSM rarely tags them in Japan (piste:type=connection), but some easy runs are named as roads
+  // (林道 forest road, 迂回路 detour, ロード / Road, Traverse, Connection). Draw those dashed too.
+  for (const f of feats) if (f.properties.kind === 'run' && f.properties.difficulty === 'easy' && ROAD_NAME.test(f.properties.name || '')) f.properties.road = true;
   // A dot at each end station so lifts read at a glance
   for (const f of feats.slice()) if (f.properties.kind === 'lift' && f.geometry.type === 'LineString') {
     const c = f.geometry.coordinates;
@@ -416,7 +428,7 @@ function circlePoly(lon, lat, r) {
 }
 function makeMarker() {
   const el = document.createElement('div'); el.className = 'me';
-  el.innerHTML = `<svg class="cone" viewBox="0 0 60 60"><defs><linearGradient id="cg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1a73e8" stop-opacity=".7"/><stop offset="1" stop-color="#1a73e8" stop-opacity="0"/></linearGradient></defs><path d="M30 51 L12 6 A40 40 0 0 1 48 6 Z" fill="url(#cg)"/></svg><div class="dot"></div>`;
+  el.innerHTML = `<svg class="cone" viewBox="0 0 60 60"><defs><linearGradient id="cg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1a73e8" stop-opacity=".9"/><stop offset="1" stop-color="#1a73e8" stop-opacity="0"/></linearGradient></defs><path d="M30 51 L12 6 A40 40 0 0 1 48 6 Z" fill="url(#cg)"/></svg><div class="dot"></div>`;
   return new maplibregl.Marker({ element: el, rotationAlignment: 'map' });
 }
 function onPos(p) {
@@ -467,11 +479,13 @@ function onPosErr(e) {
   document.getElementById('ro-pos').innerHTML = `<span class="bad">GPS: ${e.code === 1 ? 'permission denied. Allow Location for this app in Settings.' : e.message || 'no fix'}</span>`;
 }
 function updateHeading() {
+  const h = currentHeading();
+  // Heading up: turn the map with you, at most 10 times a second and only for changes over 2°.
+  if (headingUp && h != null && Date.now() - lastHeadAt > 100) {
+    const d = Math.abs(((h - map.getBearing()) % 360 + 540) % 360 - 180);
+    if (d > 2) { lastHeadAt = Date.now(); map.rotateTo(h, { duration: 150 }); }
+  }
   if (!meMarker) return;
-  // Course over ground when moving; otherwise compass (if enabled).
-  let h = null;
-  if (me && me.heading != null && !isNaN(me.heading) && (me.speed || 0) > 0.7) h = me.heading;
-  else if (compassHeading != null) h = compassHeading;
   const cone = meMarker.getElement().querySelector('.cone');
   if (h == null) { cone.style.display = 'none'; return; }
   cone.style.display = 'block'; cone.style.transform = `rotate(${h}deg)`;
@@ -490,7 +504,34 @@ function startGps() {
   if (!('geolocation' in navigator)) { onPosErr({ message: 'not supported' }); return; }
   navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 });
 }
+let compassOn = false, headingUp = false, lastHeadAt = 0;
+function showBearing() {
+  document.getElementById('needle').style.transform = `rotate(${-map.getBearing()}deg)`;
+}
+function currentHeading() {
+  // Course over ground when moving; otherwise the compass (if enabled).
+  if (me && me.heading != null && !isNaN(me.heading) && (me.speed || 0) > 0.7) return me.heading;
+  return compassHeading;
+}
+function setHeadingUp(on) {
+  headingUp = on;
+  document.getElementById('btn-compass').classList.toggle('on', on);
+  if (on) {
+    follow = true; document.getElementById('btn-centre').classList.add('on');
+    const h = currentHeading();
+    map.easeTo({ bearing: h != null ? h : map.getBearing(), center: me ? [me.lon, me.lat] : undefined, duration: 400 });
+  } else map.easeTo({ bearing: 0, duration: 400 });
+}
+/* Compass button: rotated map -> north up; north up -> heading up (map turns as you turn); heading up -> north up. */
+async function onCompassBtn() {
+  if (headingUp) { setHeadingUp(false); return; }
+  if (Math.abs(map.getBearing()) > 0.5) { map.easeTo({ bearing: 0, duration: 400 }); return; }
+  await enableCompass();
+  if (!compassOn) { alert('Heading up needs the compass. Allow Motion & Orientation access for this app, then try again.'); return; }
+  setHeadingUp(true);
+}
 async function enableCompass() {
+  if (compassOn) return;
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
       const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return;
@@ -504,7 +545,7 @@ async function enableCompass() {
       document.getElementById('ro-head').textContent = `Compass: true north (${decl.toFixed(1)}° W declination applied)`;
       updateHeading();
     }, true);
-    document.getElementById('btn-compass').classList.add('on');
+    compassOn = true;
   } catch (e) {}
 }
 
@@ -729,10 +770,14 @@ async function init() {
   map = new maplibregl.Map({
     container: 'map', style: buildStyle(),
     center: saved ? saved.c : [137.8187, 36.7019], zoom: saved ? saved.z : 13,
-    minZoom: 5, maxZoom: 20, maxPitch: 0, dragRotate: false, pitchWithRotate: false, attributionControl: false,
+    minZoom: 5, maxZoom: 20, maxPitch: 0, pitchWithRotate: false, touchPitch: false, attributionControl: false,
   });
-  map.touchZoomRotate.disableRotation();
-  map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 110 }), 'bottom-left');
+  // Two-finger rotate is on; the compass button shows the bearing and snaps back to north.
+  const scale = new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 90 });
+  map.addControl(scale, 'bottom-left');
+  document.getElementById('scalehost').appendChild(scale._container);
+  map.on('rotate', showBearing);
+  map.on('rotatestart', (e) => { if (e.originalEvent && headingUp) setHeadingUp(false); });
   map.on('moveend', () => LS.setItem('view', JSON.stringify({ c: map.getCenter().toArray(), z: map.getZoom() })));
   map.on('dragstart', () => { follow = false; document.getElementById('btn-centre').classList.remove('on'); });
   map.on('error', () => {}); // missing tiles offline are expected outside stored areas
@@ -762,7 +807,8 @@ async function init() {
     follow = true; document.getElementById('btn-centre').classList.add('on');
     if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
   };
-  document.getElementById('btn-compass').onclick = enableCompass;
+  document.getElementById('btn-compass').onclick = onCompassBtn;
+  document.getElementById('btn-layers').onclick = () => show('layers');
   document.getElementById('btn-storage').onclick = async () => { show('storage'); await renderStorage(); checkAll(); };
   document.getElementById('btn-lines').onclick = () => { show('lines'); refreshLines(); };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => hide(b.dataset.close));

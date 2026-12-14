@@ -69,7 +69,7 @@ function serve() {
   await page.click('#intro-ok');
   const results = {};
   for (const mode of ['satellite', 'terrain', 'blend']) {
-    await page.click(`#layerseg [data-layer=${mode}]`);
+    await page.evaluate((m) => document.querySelector(`#layerseg [data-layer=${m}]`).click(), mode); // the base-layer switch lives in the layers sheet
     for (const z of [13, 16, 18, 20]) {
       failed.length = 0;
       await page.evaluate(({ lon, lat, z }) => window.__map.jumpTo({ center: [lon, lat], zoom: z }), { ...EX, z });

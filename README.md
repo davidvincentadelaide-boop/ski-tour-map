@@ -129,7 +129,7 @@ Elevation source used for the contours (share of DEM pixels): Hakuba areas 99.9%
 and 0.1% DEM10B. Myoko areas 98.4% DEM5A and 1.6% DEM10B (10 m), where the 5 m data has gaps.
 
 
-### Lifts & runs coverage (OpenStreetMap, extract dated 2026-12-13)
+### Lifts & runs coverage (OpenStreetMap, extract dated 2026-12-14)
 
 | Resort | Lifts | Runs | Named runs | Flag |
 |---|---:|---:|---:|---|
@@ -159,7 +159,7 @@ not the resort's official grade.
 (Hakuba and Myoko; mainly Powderhounds). `python3 build/guide.py` places each at a named OSM lift
 or run (lift top/bottom picked by GSI elevation; Mt Maeyama at its GSI summit label) and writes
 `app/data/guide.json`. All 25 fall inside the existing download areas, so no area was widened.
-The **Guide** chip shows them; tap a point for its note. `app/guide.html` is the reference page
+The **Guide notes** switch in the layers sheet shows them; tap a point for its note. `app/guide.html` is the reference page
 (cached offline). Left out on purpose: condition ladders, "prioritise when" advice, wind and aspect
 tips, trip dates, bases and drive times. The guide has no touring routes with positions, so no
 route lines were added: draw your own or import a GPX. Items the guide names but OSM can't anchor
@@ -175,9 +175,9 @@ route lines were added: draw your own or import a GPX. Items the guide names but
 - **True-north compass:** the iPhone compass is magnetic. The heading cone subtracts the local
   declination from GSI's 2020.0 table (`app/data/declination.json`, 7°40′ to 8°20′ W here;
   source: 国土地理院 磁気図2020.0年値 偏角一覧, 国土地理院技術資料, no application needed).
-- **☼ Keep screen on** uses the Screen Wake Lock API so GPS keeps running while you navigate.
+- **Keep screen on** (phone icon) uses the Screen Wake Lock API so GPS keeps running while you navigate.
   If iOS refuses it, the app says so and suggests Auto-Lock: Never. It costs battery.
-- **⌖ My position** shows large decimal and degrees-minutes-seconds coordinates, accuracy and map
+- **Share position** (share icon) shows large decimal and degrees-minutes-seconds coordinates, accuracy and map
   elevation, with **Text message** (SMS can get out on weak signal) and **Copy**. Nothing is sent
   unless you tap. Japan emergency: 110 police, 119 fire/ambulance/rescue.
 - **Guide** notes open in a panel over the map, so the map and GPS keep running.
@@ -209,7 +209,7 @@ Do this **at home or the hotel on wifi**, before you head into the mountains.
 3. Open **Ski Map** from the Home Screen (not from Safari: a Home Screen app keeps its own storage).
 4. Read the first screen and tap **I understand, start GPS**. Allow **location** ("While Using the App"). When asked about motion and orientation, allow it too: that turns on the compass heading cone.
 5. In iPhone **Settings → Privacy & Security → Location Services → Safari Websites** (or the Ski Map app entry), make sure **Precise Location** is on.
-6. Tap **⬇** (storage). Tick the areas you want, tap **Download selected**, and keep the app open with the screen on (the app asks iOS to keep the screen awake while downloading). Wait until every ticked area shows **Fully stored ✓**. If any shows **MISSING**, tap **Download / resume** again.
+6. Tap the **download icon** (bottom of the right-hand strip). Tick the areas you want, tap **Download selected**, and keep the app open with the screen on (the app asks iOS to keep the screen awake while downloading). Wait until every ticked area shows **Fully stored ✓**. If any shows **MISSING**, tap **Download / resume** again.
 7. **Test before you go:** turn on **Airplane Mode** (wifi off too), force-quit the app, reopen it, and check that Satellite, Terrain, Blend and Lifts & runs all draw at your resort. Then walk outside: the blue dot should move.
 
 To update after a rebuild, open the app on wifi: the new version loads on the next launch. Stored
@@ -218,9 +218,10 @@ tiles are kept.
 ## Using it
 
 - **Resort switcher** (top left) jumps to any of the 13 resorts.
-- **Satellite / Terrain / Blend** switch the base. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain.
-- **Lifts & runs** overlays OSM lifts (yellow with end-station dots, named) and runs coloured by OSM difficulty: green easy, red intermediate, black advanced/expert/freeride, grey dashed when OSM has no difficulty. It works on every layer.
-- **◎** centres on you and follows until you pan. **N** turns on the compass heading.
+- **Layers** (stacked-squares icon, top right) opens a sheet with the base map (**Satellite / Terrain / Blend**), the contour slider and switches for Lifts & runs, Guide notes and Slope angle. In Blend, the slider sets contour opacity (default 85%). Contours are near-white with a thin dark edge on the photo, and brown on Terrain.
+- **Lifts & runs** overlays OSM lifts (yellow with end-station dots, named) and runs coloured by OSM difficulty with a white outline: green easy, red intermediate, black advanced/expert/freeride, grey when OSM has no difficulty. Ski roads and cat tracks are dashed: OSM `piste:type=connection` (dark; only one is mapped in these areas) and easy runs whose name says road (林道, 迂回路, ロード, Road, Traverse, Connection; green). Most ski roads here are mapped as plain easy runs, so many stay solid. Names use English where OSM has it, otherwise Japanese. OSM difficulty in Japan is patchy. It works on every layer.
+- **Centre** (target icon) centres on you and follows until you pan.
+- **Rotation and compass.** Two fingers rotate the map. The compass button (top right) shows which way north is. Tap it on a rotated map to snap back to north up. Tap it on a north-up map for **heading up**: the button turns blue and the map turns as you turn, using the compass (or GPS course when moving). Tap again to return to north up. Rotating by hand also leaves heading up.
 - The readout shows position, **± accuracy in metres** (amber above 30 m), GPS altitude, and the **map elevation** under the dot from the stored GSI DEM.
 - **✎ Lines:** *Import GPX* (tracks, routes, or waypoints in order) or *Draw a line* (tap points, Undo, Save). Lines are saved on the phone, work offline, and show on every layer.
 - A **red bar** at the top warns if any downloaded or ticked area has missing tiles.
@@ -262,7 +263,7 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Imagery** is GSI's latest seamless aerial photo, mostly snow-free and from mixed survey years, with visible seams between source photos. Beyond zoom 18 the photo is enlarged (blurry); contours stay sharp to zoom 20.
 - **Terrain layer** detail stops at zoom 16 (hillshade) and 15 (relief), which are GSI's own maximums. Beyond that it's enlarged, with sharp contours on top.
 - **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`), converted from magnetic to true north with GSI's declination table. Phone compasses drift near metal, cars and lift pylons: check against the map.
-- **Readout.** One compact line: map elevation and GPS accuracy, or "Outside map areas" in orange when you're beyond every downloaded area. Tap it for coordinates, GPS altitude, the elevation source and compass detail. Credits sit on one line at the bottom; ⓘ opens sources and the safety note.
+- **Readout.** One compact line: map elevation and GPS accuracy, or "Outside map areas" in orange when you're beyond every downloaded area. Tap it for coordinates, GPS altitude, the elevation source and compass detail. The readout, scale bar and credits share one solid block at the bottom left; ⓘ opens sources and the safety note. Controls use solid white backgrounds and dark icons on purpose: pale, see-through styling washes out in glare on snow.
 - **Panels.** Every panel keeps its title and a 44 px ✕ pinned below the status bar, stays clear of the home indicator, and closes when you tap outside it. In Offline storage the Download and Check buttons stay pinned at the bottom of the list.
 - **Lifts.** Yellow with a dark outline and a dot at each end station, so they stand out from runs (green, red, black) and contours on every base layer. While slope shading is on they turn white, because the 30-35° band is also yellow.
 - **GPS altitude** from the phone is less reliable than the *map elevation* line, which reads the stored DEM under the GPS dot. Both are shown.
