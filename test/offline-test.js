@@ -58,6 +58,15 @@ function serve() {
   console.log('storage usage', (usage / 1e6).toFixed(1), 'MB');
   await page.click('[data-close=storage]');
 
+  // ---- stale OSM copy (stored by an older build) must be replaced on the next online load
+  const osmRefresh = await page.evaluate(async () => {
+    const t = await caches.open('tiles-v1');
+    const keys = (await t.keys()).map(r => r.url).filter(u => u.includes('/data/osm/'));
+    for (const u of keys) await t.put(u, new Response('{"type":"FeatureCollection","features":[]}', { headers: { 'Content-Type': 'application/geo+json' } }));
+    for (const u of keys) await fetch(u);
+    let withAreas = 0; for (const u of keys) { const r = await t.match(u); if ((await r.json()).features.some(f => f.properties.kind === 'ski_area')) withAreas++; }
+    return { stored: keys.length, refreshedWithSkiAreas: withAreas };
+  });
   // ---- go fully offline: stop the web server and cut the browser's network
   server.kill(); await sleep(500);
   await ctx.setOffline(true);
@@ -68,6 +77,16 @@ function serve() {
   await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
   await page.click('#intro-ok');
   const results = {};
+  // ---- OSM lifts, runs and ski-area outlines must load from storage with no network
+  const osm = await page.evaluate(async () => {
+    const files = (await (await fetch('data/areas.json')).json()).areas.flatMap(a => a.files || []).filter(f => f.startsWith('data/osm/'));
+    const out = { files: files.length, loaded: 0, lifts: 0, runs: 0, skiAreas: 0, statuses: [] };
+    const t = await caches.open('tiles-v1');
+    out.inTileStore = 0; for (const f of files) if (await t.match(new URL(f, location.href).href)) out.inTileStore++;
+    for (const f of files) { const r = await fetch(f, { cache: 'no-store' }).catch(() => null); out.statuses.push((r ? r.status : 'ERR') + ' ' + f);
+      if (r && r.ok) { out.loaded++; const fs = (await r.json()).features; for (const x of fs) { const k = x.properties.kind; if (k === 'lift') out.lifts++; else if (k === 'run') out.runs++; else if (k === 'ski_area') out.skiAreas++; } } }
+    return out;
+  });
   for (const mode of ['satellite', 'terrain', 'blend']) {
     await page.evaluate((m) => document.querySelector(`#layerseg [data-layer=${m}]`).click(), mode); // the base-layer switch lives in the layers sheet
     for (const z of [13, 16, 18, 20]) {
@@ -99,7 +118,7 @@ function serve() {
   await page.click('#st-verify'); await sleep(4000);
   const state = await page.textContent(`.area[data-id="${AREA}"] .state`);
   await page.screenshot({ path: path.join(OUT, 'storage-panel.png') });
-  const summary = { area: AREA, results, gps: { before, after, markerMoved, mapElevation: alt }, storageState: state, consoleErrors: log.slice(0, 20) };
+  const summary = { area: AREA, results, gps: { before, after, markerMoved, mapElevation: alt }, osmRefresh, osmOffline: osm, storageState: state, consoleErrors: log.slice(0, 20) };
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(summary, null, 2));
   console.log(JSON.stringify(summary, null, 2));
   await browser.close();

@@ -1,7 +1,7 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261214094321';
+const VERSION = 'shell-20261214095432';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261214094321';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261214095432';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
@@ -35,6 +35,20 @@ self.addEventListener('fetch', (e) => {
       }
       try { return await fetch(req); }
       catch (err) { return new Response('', { status: 504, statusText: 'offline, tile not stored' }); }
+    })());
+    return;
+  }
+
+  // OSM lifts, runs and ski-area outlines: saved with each area in the tile store. Network first, so a
+  // new build's data replaces the stored copy; offline, serve the stored copy.
+  if (url.origin === self.location.origin && url.pathname.includes('/data/osm/')) {
+    e.respondWith((async () => {
+      const t = await caches.open(TILE_CACHE);
+      try {
+        const r = await fetch(req, { cache: 'no-cache' });
+        if (r.ok && await t.match(req.url, { ignoreSearch: true })) await t.put(req.url, r.clone());
+        return r;
+      } catch (err) { return (await t.match(req.url, { ignoreSearch: true })) || (await caches.match(req, { ignoreSearch: true })) || new Response('', { status: 504 }); }
     })());
     return;
   }
