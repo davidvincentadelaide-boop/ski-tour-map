@@ -53,6 +53,9 @@ const GUIDE_COLOR = ['match', ['get', 'kind'], 'gate', '#b35c00', 'nogo', '#4444
 const GUIDE_TAG = { zone: 'Zone', gate: 'Gate', nogo: 'No-go', info: 'Info', beginner: 'Beginner area' };
 // Contours: on the photo (Blend) a near-white line with a thin dark casing reads over dark forest,
 // bright clearings and autumn foliage alike; on Terrain, classic topo brown.
+let showSlope = LS.getItem('slope') === '1';
+// Slope bands (degrees). Steepness only: not avalanche risk, and gentler slopes are not 'safe'.
+const SLOPE_BANDS = [[45, [155, 47, 174, 175]], [40, [226, 30, 40, 160]], [35, [255, 140, 0, 150]], [30, [255, 214, 0, 140]]];
 function contourColor() { return mode === 'terrain' ? '#6b3410' : '#fffdf5'; }
 function casingColor() { return mode === 'terrain' ? '#ffffff' : '#1a1206'; }
 function buildStyle() {
@@ -63,6 +66,7 @@ function buildStyle() {
       photo: { type: 'raster', tiles: [GSI + '/seamlessphoto/{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: 2, maxzoom: 18 },
       hillshade: { type: 'raster', tiles: [GSI + '/hillshademap/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 2, maxzoom: 16 },
       relief: { type: 'raster', tiles: [GSI + '/relief/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 5, maxzoom: 15 },
+      slope: { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 13, maxzoom: 15 },
       contours: { type: 'vector', tiles: [BASE + 'data/contours/{z}/{x}/{y}.pbf'], minzoom: 12, maxzoom: 15 },
       areas: { type: 'geojson', data: BASE + 'data/resorts.geojson' },
       osm: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -76,6 +80,7 @@ function buildStyle() {
       { id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 0 } },
       { id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-fade-duration': 0 } },
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.45, 'raster-fade-duration': 0 } },
+      { id: 'slope', type: 'raster', source: 'slope', minzoom: 13, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } },
       { id: 'area-outline', type: 'line', source: 'areas', paint: { 'line-color': '#00e5ff', 'line-width': 1.5, 'line-dasharray': [3, 3], 'line-opacity': 0.8 } },
       { id: 'contour-casing', type: 'line', source: 'contours', 'source-layer': 'contour',
         layout: { 'line-join': 'round' },
@@ -145,6 +150,10 @@ function applyMode() {
   document.getElementById('btn-guide').classList.toggle('on', showGuide);
   LS.setItem('guide', showGuide ? '1' : '0');
   LS.setItem('osm', showOsm ? '1' : '0');
+  map.setLayoutProperty('slope', 'visibility', showSlope ? 'visible' : 'none');
+  document.getElementById('btn-slope').classList.toggle('on', showSlope);
+  document.getElementById('slopelegend').hidden = !showSlope;
+  LS.setItem('slope', showSlope ? '1' : '0');
   const op = mode === 'blend' ? contourOpacity / 100 : 1;
   map.setPaintProperty('contour-minor', 'line-color', contourColor());
   map.setPaintProperty('contour-index', 'line-color', contourColor());
@@ -363,6 +372,15 @@ function showGuideNote(f) {
 
 /* ------------------------------------------------------------ GPS */
 let me = null, meMarker = null, follow = false, compassHeading = null, lastFixAt = 0;
+/* Magnetic declination (GSI 2020.0 table, west positive). iOS compass is magnetic; true = magnetic - west declination. */
+let declGrid = null;
+fetch('data/declination.json').then(r => r.json()).then(j => { declGrid = j.grid; }).catch(() => {});
+function declAt(lon, lat) {
+  if (!declGrid) return 8.0;  // regional value if the table isn't loaded yet
+  let best = null, bd = Infinity;
+  for (const [la, lo, d] of declGrid) { const e = (la - lat) ** 2 + ((lo - lon) * 0.8) ** 2; if (e < bd) { bd = e; best = d; } }
+  return best;
+}
 function circlePoly(lon, lat, r) {
   const pts = []; const R = 6378137;
   for (let i = 0; i <= 64; i++) {
@@ -441,8 +459,11 @@ async function enableCompass() {
     }
     window.addEventListener('deviceorientation', (e) => {
       // iOS: webkitCompassHeading (degrees clockwise from north). Others: alpha only if absolute.
-      if (e.webkitCompassHeading != null) compassHeading = e.webkitCompassHeading;
-      else if (e.absolute && e.alpha != null) compassHeading = 360 - e.alpha;
+      const ref = me ? [me.lon, me.lat] : map.getCenter().toArray();
+      const decl = declAt(ref[0], ref[1]);
+      if (e.webkitCompassHeading != null) compassHeading = (e.webkitCompassHeading - decl + 360) % 360;
+      else if (e.absolute && e.alpha != null) compassHeading = (360 - e.alpha - decl + 360) % 360;
+      document.getElementById('ro-head').textContent = `Compass: true north (${decl.toFixed(1)}° W declination applied)`;
       updateHeading();
     }, true);
     document.getElementById('btn-compass').classList.add('on');
@@ -463,13 +484,71 @@ async function demTile(name, z, x, y) {
       data = cx.getImageData(0, 0, 256, 256).data;
     }
   } catch (e) {}
-  if (demCache.size > 40) demCache.delete(demCache.keys().next().value);
+  if (demCache.size > 48) demCache.delete(demCache.keys().next().value);
   demCache.set(key, data); return data;
 }
 function demAt(data, px, py) {
   const i = (py * 256 + px) * 4; const v = data[i] * 65536 + data[i + 1] * 256 + data[i + 2];
   if (v === 8388608) return null; return (v < 8388608 ? v : v - 16777216) * 0.01;
 }
+/* Slope shading, computed on the phone from the stored GSI elevation tiles (no extra download).
+   Always from DEM5A (5 m laser) at z15, gaps filled from DEM10B; DEM10B alone is contour-derived and
+   shows false terraces. z13/z14 tiles average the z15 slopes (4 or 16 child tiles). */
+function decodeDem(d) {
+  const out = new Float32Array(65536);
+  for (let i = 0; i < 65536; i++) { const v = d[i * 4] * 65536 + d[i * 4 + 1] * 256 + d[i * 4 + 2]; out[i] = v === 8388608 ? NaN : (v < 8388608 ? v : v - 16777216) * 0.01; }
+  return out;
+}
+async function demGrid15(x, y) {
+  const a = await demTile('dem5a_png', 15, x, y);
+  const b = await demTile('dem_png', 14, x >> 1, y >> 1);
+  if (!a && !b) return null;
+  const g = a ? decodeDem(a) : new Float32Array(65536).fill(NaN);
+  if (b) { const p = decodeDem(b), ox = (x & 1) * 128, oy = (y & 1) * 128;
+    for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) { const i = r * 256 + c; if (isNaN(g[i])) g[i] = p[(oy + (r >> 1)) * 256 + ox + (c >> 1)]; } }
+  return g;
+}
+function slopeDeg(g, y15) {
+  const n = 2 ** 15, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y15 + 0.5) / n)));
+  const res = 40075016.686 * Math.cos(lat) / (256 * n);     // metres per pixel at z15
+  const at = (r, c) => g[Math.min(255, Math.max(0, r)) * 256 + Math.min(255, Math.max(0, c))];
+  const out = new Float32Array(65536);
+  for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) {
+    // Horn's method (3x3), which also smooths the DEM's noise
+    const a = at(r - 1, c - 1), b = at(r - 1, c), cc = at(r - 1, c + 1), d = at(r, c - 1), f = at(r, c + 1), gg = at(r + 1, c - 1), h = at(r + 1, c), i = at(r + 1, c + 1);
+    const dzdx = ((cc + 2 * f + i) - (a + 2 * d + gg)) / (8 * res), dzdy = ((gg + 2 * h + i) - (a + 2 * b + cc)) / (8 * res);
+    out[r * 256 + c] = Math.atan(Math.hypot(dzdx, dzdy)) * 180 / Math.PI;
+  }
+  return out;
+}
+const EMPTY_PNG = (async () => { const cv = new OffscreenCanvas(1, 1); cv.getContext('2d'); return await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer(); })();
+async function slopeTile(z, x, y) {
+  if (z < 13 || z > 15) return EMPTY_PNG;
+  const k = 2 ** (15 - z), cell = 256 / k;
+  const sum = new Float32Array(65536), cnt = new Uint16Array(65536); let any = false;
+  for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) {
+    const g = await demGrid15(x * k + dx, y * k + dy); if (!g) continue; any = true;
+    const sl = slopeDeg(g, y * k + dy);
+    for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) {
+      const v = sl[r * 256 + c]; if (isNaN(v)) continue;
+      const o = (dy * cell + Math.floor(r / k)) * 256 + dx * cell + Math.floor(c / k); sum[o] += v; cnt[o]++;
+    }
+  }
+  if (!any) return EMPTY_PNG;
+  const img = new ImageData(256, 256); const px = img.data;
+  for (let i = 0; i < 65536; i++) {
+    if (!cnt[i]) continue; const deg = sum[i] / cnt[i]; if (!(deg >= 30)) continue;
+    const band = SLOPE_BANDS.find(([t]) => deg >= t)[1];
+    px[i * 4] = band[0]; px[i * 4 + 1] = band[1]; px[i * 4 + 2] = band[2]; px[i * 4 + 3] = band[3];
+  }
+  const cv = new OffscreenCanvas(256, 256); cv.getContext('2d').putImageData(img, 0, 0);
+  return await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer();
+}
+maplibregl.addProtocol('slope', async (params) => {
+  const m = params.url.match(/^slope:\/\/(\d+)\/(\d+)\/(\d+)/);
+  return { data: await slopeTile(+m[1], +m[2], +m[3]) };
+});
+
 async function lookupDem(lon, lat) {
   for (const [name, z, label] of [['dem5a_png', 15, 'DEM5A 5 m'], ['dem_png', 14, 'DEM10B 10 m']]) {
     const n = 2 ** z; const fx = (lon + 180) / 360 * n; const fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
@@ -540,6 +619,50 @@ function setDraft() {
 function startDraw() { draft = []; hide('lines'); document.getElementById('drawbar').hidden = false; setDraft(); }
 function endDraw() { draft = null; document.getElementById('drawbar').hidden = true; setDraft(); }
 
+/* ------------------------------------------------------------ keep screen on */
+let awake = false, wakeSentinel = null;
+async function setAwake(on) {
+  awake = on;
+  if (on) {
+    try { wakeSentinel = await navigator.wakeLock.request('screen'); }
+    catch (e) {
+      awake = false;
+      alert('This iPhone did not allow "keep screen on" for the app. Instead set Settings > Display & Brightness > Auto-Lock to Never while touring (and back afterwards).');
+    }
+  } else { try { await wakeSentinel?.release(); } catch (e) {} wakeSentinel = null; }
+  document.getElementById('btn-awake').classList.toggle('on', awake);
+  document.getElementById('ro-awake').hidden = !awake;
+}
+document.addEventListener('visibilitychange', () => { if (awake && document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(s => { wakeSentinel = s; }).catch(() => {}); });
+
+/* ------------------------------------------------------------ share position */
+function dms(v, pos, neg) {
+  const h = v >= 0 ? pos : neg; v = Math.abs(v); const d = Math.floor(v), m = Math.floor((v - d) * 60), sec = ((v - d) * 60 - m) * 60;
+  return `${d}°${String(m).padStart(2, '0')}′${sec.toFixed(1).padStart(4, '0')}″${h}`;
+}
+function openShare() {
+  const box = document.getElementById('sh-body'), sms = document.getElementById('sh-sms');
+  if (!me) { box.innerHTML = '<p class="big">No GPS fix yet.</p><p class="hint">Tap ◎ and wait for the blue dot, ideally with a clear view of the sky.</p>'; sms.hidden = true; show('share'); return; }
+  const age = Math.round((Date.now() - lastFixAt) / 1000);
+  const dec = `${me.lat.toFixed(5)}, ${me.lon.toFixed(5)}`;
+  const ele = document.getElementById('ro-map').textContent.replace(/ \(.*$/, '');
+  box.innerHTML = `<p class="big">${dec}</p><p class="mid">${dms(me.lat, 'N', 'S')} ${dms(me.lon, 'E', 'W')}</p>
+    <p class="hint">±${Math.round(me.acc)} m · fix ${age}s old · ${ele || ''}</p>`;
+  const msg = `My position: ${dec} (±${Math.round(me.acc)} m, ${new Date(lastFixAt).toLocaleTimeString()}). ${dms(me.lat, 'N', 'S')} ${dms(me.lon, 'E', 'W')}. ${ele}. Map: https://maps.google.com/?q=${me.lat.toFixed(5)},${me.lon.toFixed(5)}`;
+  sms.href = 'sms:&body=' + encodeURIComponent(msg); sms.hidden = false;
+  document.getElementById('sh-copy').onclick = async () => { try { await navigator.clipboard.writeText(msg); document.getElementById('sh-copy').textContent = 'Copied ✓'; } catch (e) { prompt('Copy this:', msg); } };
+  document.getElementById('sh-copy').textContent = 'Copy';
+  show('share');
+}
+
+/* ------------------------------------------------------------ guide panel (keeps the map and GPS running) */
+function openGuide() {
+  const f = document.getElementById('guideframe'); if (!f.src) f.src = 'guide.html';
+  document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());
+  show('guidebox');
+}
+document.addEventListener('click', (e) => { const a = e.target.closest('a[href="guide.html"]'); if (a) { e.preventDefault(); hide('sources'); openGuide(); } });
+
 /* ------------------------------------------------------------ UI */
 function show(id) { document.getElementById(id).hidden = false; }
 function hide(id) { document.getElementById(id).hidden = true; }
@@ -586,6 +709,9 @@ async function init() {
   document.querySelectorAll('#layerseg button').forEach(b => b.onclick = () => { mode = b.dataset.layer; applyMode(); });
   document.getElementById('btn-osm').onclick = () => { showOsm = !showOsm; applyMode(); };
   document.getElementById('btn-guide').onclick = () => { showGuide = !showGuide; applyMode(); };
+  document.getElementById('btn-slope').onclick = () => { showSlope = !showSlope; applyMode(); };
+  document.getElementById('btn-awake').onclick = () => setAwake(!awake);
+  document.getElementById('btn-share').onclick = openShare;
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 

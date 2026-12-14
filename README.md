@@ -165,6 +165,23 @@ tips, trip dates, bases and drive times. The guide has no touring routes with po
 route lines were added: draw your own or import a GPX. Items the guide names but OSM can't anchor
 (e.g. Seki Onsen's lifts, Tsugaike's individual gates) are listed under `not_placed`.
 
+### Slope, compass, screen and position tools
+
+- **Slope** (toggle, off by default): colours slopes 30–35°, 35–40°, 40–45° and 45°+. Computed on
+  the phone from the GSI 5 m elevation tiles already in each download (DEM5A, gaps filled from
+  DEM10B), so it needs no extra storage and works offline. DEM10B alone is built from old map
+  contours and shows false terraces, so it is never used on its own. The legend stays on screen:
+  "Slope angle only, not avalanche risk". Unshaded ground is not safe.
+- **True-north compass:** the iPhone compass is magnetic. The heading cone subtracts the local
+  declination from GSI's 2020.0 table (`app/data/declination.json`, 7°40′ to 8°20′ W here;
+  source: 国土地理院 磁気図2020.0年値 偏角一覧, 国土地理院技術資料, no application needed).
+- **☼ Keep screen on** uses the Screen Wake Lock API so GPS keeps running while you navigate.
+  If iOS refuses it, the app says so and suggests Auto-Lock: Never. It costs battery.
+- **⌖ My position** shows large decimal and degrees-minutes-seconds coordinates, accuracy and map
+  elevation, with **Text message** (SMS can get out on weak signal) and **Copy**. Nothing is sent
+  unless you tap. Japan emergency: 110 police, 119 fire/ambulance/rescue.
+- **Guide** notes open in a panel over the map, so the map and GPS keep running.
+
 ## Hosting (free, HTTPS)
 
 The app is static files in `app/`. Service workers and GPS need HTTPS. Two free options, and
@@ -244,7 +261,7 @@ reads the storage panel. Screenshots and `results.json` go to `test/out/`.
 - **Contours** are computed from a 5 m DEM (10 m where the 5 m data has gaps) and lightly smoothed. Small features under about 10 to 15 m aren't shown. Snow depth isn't modelled: the DEM is the summer ground surface.
 - **Imagery** is GSI's latest seamless aerial photo, mostly snow-free and from mixed survey years, with visible seams between source photos. Beyond zoom 18 the photo is enlarged (blurry); contours stay sharp to zoom 20.
 - **Terrain layer** detail stops at zoom 16 (hillshade) and 15 (relief), which are GSI's own maximums. Beyond that it's enlarged, with sharp contours on top.
-- **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`). The compass may be magnetic, not true; magnetic declination here is about 8° W [?].
+- **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`), converted from magnetic to true north with GSI's declination table. Phone compasses drift near metal, cars and lift pylons: check against the map.
 - **Off-map warning.** The readout warns in orange when your GPS position is outside every fully downloaded area.
 - **GPS altitude** from the phone is less reliable than the *map elevation* line, which reads the stored DEM under the GPS dot. Both are shown.
 - **Storage.** iOS can evict website data that isn't used for a while. A Home Screen web app gets more protection, and the app asks for persistent storage, but iOS decides [?]. Open the storage panel the night before a tour: anything missing shows in red.

@@ -28,6 +28,7 @@
   </div>
   <button id="btn-osm" class="chip" title="Lifts and runs from OpenStreetMap">Lifts &amp; runs</button>
   <button id="btn-guide" class="chip" title="Zone and gate notes from your powder guide">Guide</button>
+  <button id="btn-slope" class="chip" title="Slope angle shading (steepness only, not avalanche risk)">Slope</button>
   <div id="blendrow"><label for="opacity">Contours</label><input id="opacity" type="range" min="0" max="100" value="85"><span id="opacityval">85%</span></div>
   <div id="warnbar" hidden></div>
 </div>
@@ -37,6 +38,8 @@
   <button id="btn-centre" title="Centre on me" aria-label="Centre on me">◎</button>
   <button id="btn-compass" title="Compass heading" aria-label="Enable compass">N</button>
   <button id="btn-lines" title="Lines" aria-label="Lines">✎</button>
+  <button id="btn-awake" title="Keep screen on" aria-label="Keep screen on">☼</button>
+  <button id="btn-share" title="Share my position" aria-label="Share my position">⌖</button>
   <button id="btn-storage" title="Offline storage" aria-label="Offline storage">⬇<span id="storage-badge" hidden>!</span></button>
 </div>
 
@@ -46,6 +49,15 @@
   <div id="ro-alt"></div>
   <div id="ro-map"></div>
   <div id="ro-cov" class="bad" hidden></div>
+  <div id="ro-head"></div>
+  <div id="ro-awake" class="bad" hidden>Screen kept on: uses more battery</div>
+</div>
+
+<!-- slope legend (always visible while slope shading is on) -->
+<div id="slopelegend" hidden>
+  <b>Slope angle only, not avalanche risk</b>
+  <div class="sw"><i style="background:rgba(255,214,0,.7)"></i>30–35° <i style="background:rgba(255,140,0,.7)"></i>35–40° <i style="background:rgba(226,30,40,.7)"></i>40–45° <i style="background:rgba(155,47,174,.75)"></i>45°+</div>
+  <div class="hint2">Unshaded is not safe: slides can start on or run out onto gentler ground. From GSI 5 m elevation data; small steps and cornices aren't shown.</div>
 </div>
 
 <!-- drawing toolbar -->
@@ -102,6 +114,22 @@
   · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
   · <a href="#" id="attrib-more">sources</a> · Not a safety tool
 </div>
+<div id="share" class="modal" hidden>
+  <div class="card">
+    <div class="cardhead"><h2>My position</h2><button class="close" data-close="share">✕</button></div>
+    <div id="sh-body"></div>
+    <div class="row"><a id="sh-sms" class="btnlink primary" href="#">Text message</a><button id="sh-copy">Copy</button></div>
+    <p class="hint">A text can get out on one bar of phone signal when data can't. Japan emergency numbers: 110 (police) and 119 (fire, ambulance, rescue).</p>
+  </div>
+</div>
+
+<div id="guidebox" class="modal" hidden>
+  <div class="card wide tall">
+    <div class="cardhead"><h2>Guide notes</h2><button class="close" data-close="guidebox">✕</button></div>
+    <iframe id="guideframe" title="Guide notes"></iframe>
+  </div>
+</div>
+
 <div id="sources" class="modal" hidden>
   <div class="card wide">
     <div class="cardhead"><h2>Map sources</h2><button class="close" data-close="sources">✕</button></div>
@@ -112,6 +140,8 @@
       <li>Lift extents used to size the download areas: 地理院地図Vector (GSI).</li>
       <li>Lifts &amp; runs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Extracted at build time from the Geofabrik Chubu extract. Run colours: green easy, red intermediate, black advanced/expert/freeride, grey dashed = no difficulty in OSM. Run colours are OSM's tagged difficulty, not a judgement of conditions.</li>
       <li>Guide points: from the user's own powder-guide notes (mainly Powderhounds), placed at named OSM lifts and runs. Approximate, unofficial. <a href="guide.html">Guide notes and sources</a>.</li>
+      <li>Slope shading: computed on your phone from GSI elevation tiles (DEM5A, DEM10B), 地理院タイル（標高タイル）を加工して作成. Steepness only, not avalanche risk.</li>
+      <li>Compass declination: GSI 磁気図2020.0年値 偏角一覧 (国土地理院技術資料). The compass cone shows true north.</li>
       <li>Map engine: MapLibre GL JS (BSD-3). Label font: Noto Sans (SIL OFL).</li>
     </ul>
     <p class="small">This is a map, not a safety tool. No avalanche, snowpack or route information.</p>

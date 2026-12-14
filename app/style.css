@@ -77,3 +77,16 @@ button:disabled { opacity: .45; }
 
 .gnote p { margin: 4px 0; font-size: 13px; }
 .gnote .small { color: #555; font-size: 11px; }
+
+#slopelegend { position: absolute; left: 8px; right: 64px; top: calc(env(safe-area-inset-top) + 150px); background: rgba(255,255,255,.94); border-radius: 10px; padding: 6px 10px; font-size: 12px; max-width: 360px; }
+#slopelegend .sw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 3px 0; }
+#slopelegend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
+#slopelegend .hint2 { color: #444; font-size: 11px; }
+#share .big { font: 600 26px/1.2 ui-monospace, Menlo, monospace; margin: 6px 0; user-select: all; -webkit-user-select: all; }
+#share .mid { font: 16px/1.3 ui-monospace, Menlo, monospace; margin: 0 0 6px; }
+.btnlink { display: inline-block; text-decoration: none; border-radius: 10px; padding: 9px 12px; }
+.btnlink.primary { background: #0a62d0; color: #fff; font-weight: 600; }
+.card.tall { height: calc(100vh - 40px); display: flex; flex-direction: column; }
+#guideframe { flex: 1; width: 100%; border: 0; border-radius: 8px; }
+#rightbtns { bottom: calc(env(safe-area-inset-bottom) + 96px); }
+#rightbtns button { width: 46px; height: 46px; }
