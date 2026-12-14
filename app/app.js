@@ -137,6 +137,12 @@ function buildStyle() {
   };
 }
 
+// Keep the slope legend just below the top bar, however many rows the bar wraps to.
+function placeLegend() {
+  const lg = document.getElementById('slopelegend'); if (lg.hidden) return;
+  lg.style.top = Math.round(document.getElementById('topbar').getBoundingClientRect().bottom + 6) + 'px';
+}
+addEventListener('resize', placeLegend);
 function applyMode() {
   const sat = mode !== 'terrain';
   const showContours = mode !== 'satellite';
@@ -153,6 +159,7 @@ function applyMode() {
   map.setLayoutProperty('slope', 'visibility', showSlope ? 'visible' : 'none');
   document.getElementById('btn-slope').classList.toggle('on', showSlope);
   document.getElementById('slopelegend').hidden = !showSlope;
+  placeLegend();
   LS.setItem('slope', showSlope ? '1' : '0');
   const op = mode === 'blend' ? contourOpacity / 100 : 1;
   map.setPaintProperty('contour-minor', 'line-color', contourColor());
@@ -178,7 +185,7 @@ function areaUrls(area) {
   for (const f of area.files || []) urls.push(BASE + f);
   return urls;
 }
-const fmtMB = b => (b / 1e6 >= 100 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
+const fmtMB = b => b >= 1e9 ? (b / 1e9 >= 10 ? Math.round(b / 1e9) : (b / 1e9).toFixed(1)) + ' GB' : (b / 1e6 >= 100 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
 
 /* ------------------------------------------------------------ storage panel / downloader */
 let dlAbort = null;
@@ -326,11 +333,11 @@ async function renderStorage() {
   let persisted = false;
   try { persisted = await navigator.storage?.persisted?.(); } catch (e) {}
   document.getElementById('st-persist').innerHTML = persisted
-    ? 'Persistent storage: <b>granted</b>. The browser should not evict these tiles.'
-    : 'Persistent storage: <b>not granted yet</b>. It is requested when you download. Add the app to the Home Screen so iOS keeps its data.';
+    ? 'Persistent storage: <b>granted ✓</b>'
+    : 'Persistent storage: <b>not yet</b> (asked for when you download)';
   try {
     const e = await navigator.storage.estimate();
-    document.getElementById('st-usage').textContent = `This app is using ${fmtMB(e.usage || 0)}${e.quota ? ` of about ${fmtMB(e.quota)} allowed` : ''}.`;
+    document.getElementById('st-usage').textContent = `Using ${fmtMB(e.usage || 0)}${e.quota ? ` of about ${fmtMB(e.quota)}` : ''}`;
   } catch (e) {}
 }
 
@@ -343,6 +350,7 @@ async function updateWarnings() {
   }
   const w = document.getElementById('warnbar');
   w.hidden = bad.length === 0; w.textContent = bad.length ? '⚠ Offline map incomplete. ' + bad.join('; ') : '';
+  placeLegend();
   document.getElementById('storage-badge').hidden = bad.length === 0;
   checkCoverage();
 }
@@ -742,6 +750,8 @@ async function init() {
   document.getElementById('btn-storage').onclick = async () => { show('storage'); await renderStorage(); checkAll(); };
   document.getElementById('btn-lines').onclick = () => { show('lines'); refreshLines(); };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => hide(b.dataset.close));
+  // Tap the dimmed area outside a panel to close it (not the first-screen notice, which needs its button).
+  document.querySelectorAll('.modal').forEach(m => { if (m.id !== 'intro') m.addEventListener('click', (e) => { if (e.target === m) hide(m.id); }); });
   document.getElementById('attrib-more').onclick = (e) => { e.preventDefault(); show('sources'); };
   document.getElementById('st-download').onclick = async () => {
     const ids = []; for (const a of MANIFEST.areas) if ((await storedRecord(a.id)).selected) ids.push(a.id);
