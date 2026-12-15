@@ -2,7 +2,7 @@
  "download": {
   "minutes": 2.5
  },
- "flyInOffline": "opened on me (fly-in skipped) 36.697, 137.806 z15.0",
+ "flyInOffline": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One",
  "overviewStored": "76 of 76",
  "selfCheckOffline": [
   "App: stored ✓",
@@ -26,8 +26,8 @@
  },
  "coldStartAfterWeek": {
   "opened": true,
-  "seconds": 2.14,
-  "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0",
+  "seconds": 2.414,
+  "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One",
   "dateInPage": "Tue Dec 22 2026",
   "trackKept": 51,
   "selfCheck": [
@@ -40,8 +40,8 @@
  },
  "weakSignal": {
   "opened": true,
-  "seconds": 4.468,
-  "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0"
+  "seconds": 4.355,
+  "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One"
  },
  "lowStorage": {
   "status": "Phone storage is full, so Madarao & Tangram is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.",

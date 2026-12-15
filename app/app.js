@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215110418';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215115456';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -461,7 +461,24 @@ async function loadOsm() {
     for (const pt of [c[0], c[c.length - 1]]) feats.push({ type: 'Feature', properties: { kind: 'lift_end' }, geometry: { type: 'Point', coordinates: pt } });
   }
   map.getSource('osm')?.setData({ type: 'FeatureCollection', features: feats });
+  skiOutlines = feats.filter(f => f.properties.kind === 'ski_area' && f.geometry.type === 'Polygon' && OUTLINE_RESORT[f.properties.name]);
 }
+// OSM ski-area outline name -> resort id, used to name the resort the user is standing in. Kyukamura Myoko has no resort entry.
+const OUTLINE_RESORT = { 'Hakuba Goryu': 'goryu', 'Hakuba 47': 'hakuba47', 'Hakuba Happo One': 'happo-one', 'Hakuba Iwatake': 'iwatake',
+  'Hakuba Norikura Onsen Ski Resort': 'norikura', 'Hakuba Cortina': 'cortina', 'Tsugaike Kogen': 'tsugaike', 'ARAI SNOW RESORT': 'lotte-arai',
+  'Tangram Madarao Ski Circus': 'tangram', 'Madarao Kogen Mountain Resort': 'madarao', 'Myoko Suginohara Ski Resort': 'suginohara',
+  'Ikenotaira Onsen ALPEN BLICK Ski Resort': 'ikenotaira', 'Akakura Kanko Ski Resort': 'akakura-kanko', 'Akakura Onsen Ski Area': 'akakura-onsen',
+  'Seki Onsen Ski Area': 'seki-onsen' };
+let skiOutlines = [], osmLoaded; const osmReady = new Promise(r => { osmLoaded = r; });   // settles after the first lifts & runs load
+// The one resort whose outline holds this point, or null (none, or on a shared boundary inside two).
+function resortAt(lon, lat) {
+  const ids = [...new Set(skiOutlines.filter(f => inRing([lon, lat], f.geometry.coordinates[0])).map(f => OUTLINE_RESORT[f.properties.name]))];
+  return ids.length === 1 ? ids[0] : null;
+}
+// Top dropdown shows where the opening landed: the start resort after the flight, or the resort the user is in.
+// The outlines may still be loading at launch: name the resort once they are in, without holding the map.
+function nameWhereIAm() { const p = me; Promise.race([osmReady, new Promise(r => setTimeout(r, 20000))]).then(() => { if (p) showLandedResort(resortAt(p.lon, p.lat)); window.__named = true; }); }
+function showLandedResort(id) { const sel = document.getElementById('resort'); sel.value = id && sel.querySelector(`option[value="${id}"]`) ? id : ''; }
 
 /* ------------------------------------------------------------ Powder-guide notes */
 async function loadGuide() {
@@ -894,15 +911,15 @@ async function startFlyIn() {
   const target = { center: [r.center[1], r.center[0]], zoom: 14 };
   // On the mountain: if GPS already has a fix inside a map area, open on the user (as Me) instead of flying.
   // Never waits for GPS: with no fix yet (or outside every area) the flight plays.
-  if (await onMountain()) { window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); return; }
+  if (await onMountain()) { window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); nameWhereIAm(); return; }
   window.__launch = 'fly';
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { map.jumpTo(target); return; }
-  flyIn = { target }; window.__flying = true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { map.jumpTo(target); showLandedResort(r.id); return; }
+  flyIn = { target, id: r.id }; window.__flying = true;
   await prefetchOverview(1500);          // online: get the low-zoom tiles first so the flight isn't grey
   if (!flyIn) return;                    // skipped while waiting
-  if (await onMountain()) { endFlyIn(); window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); return; }   // a fix came in before take-off
+  if (await onMountain()) { endFlyIn(); window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); nameWhereIAm(); return; }   // a fix came in before take-off
   map.flyTo({ ...target, duration: 4500, curve: 1.3, essential: true });
-  map.once('moveend', endFlyIn);
+  map.once('moveend', () => { if (flyIn) showLandedResort(flyIn.id); endFlyIn(); });
 }
 async function onMountain() {
   if (!me) return false;
@@ -912,10 +929,10 @@ async function onMountain() {
 function endFlyIn() { flyIn = null; window.__flying = false; }
 function skipFlyIn() {
   // Any touch on the map, or a button that moves the map, ends the flight: jump straight to the resort.
-  if (!flyIn) return; const t = flyIn.target; endFlyIn(); map.stop(); map.jumpTo(t);
+  if (!flyIn) return false; const t = flyIn.target, id = flyIn.id; endFlyIn(); map.stop(); map.jumpTo(t); showLandedResort(id); return true;
 }
 function centreOnMe() {
-  skipFlyIn();
+  if (skipFlyIn() && me) nameWhereIAm();   // Me during the opening flight: name where he really is
   follow = true; document.getElementById('btn-centre').classList.add('on');
   if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
 }
@@ -1299,7 +1316,7 @@ async function init() {
     c.moveTo(16, 22); c.lineTo(40, 22); c.moveTo(16, 32); c.lineTo(40, 32); c.stroke();      // bars
     map.addImage('gate-ic', c.getImageData(0, 0, S, S), { pixelRatio: 2 });
   });
-  map.on('load', () => { applyMode(); loadLines(); loadOsm(); loadGuide(); loadTrack(); });
+  map.on('load', () => { applyMode(); loadLines(); loadOsm().finally(() => osmLoaded()); loadGuide(); loadTrack(); });
   window.__map = map;
 
   fillResorts();
