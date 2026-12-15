@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215210417">
+<link rel="stylesheet" href="style.css?v=20261215212229">
 </head>
 <body>
 <div id="recbar" hidden aria-hidden="true"></div>
@@ -37,7 +37,7 @@
 
 <!-- top bar: resort chip, layers and compass; everything else lives in the layers sheet -->
 <header id="header">
-  <span id="apptitle"><svg id="logo" viewBox="90 240 844 560" width="30" height="20" aria-hidden="true"><circle cx="668" cy="318" r="124" fill="#e03a3e"/><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#fff"/><path d="M200 660 C 330 620, 400 690, 540 650 S 740 620, 840 670" fill="none" stroke="#0b2545" stroke-width="34"/></svg>Japan Ski Maps</span>
+  <span id="apptitle"><svg id="logo" viewBox="90 186 844 614" width="30" height="20" aria-hidden="true"><circle cx="668" cy="318" r="124" fill="#e03a3e"/><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#fff"/><path d="M200 660 C 330 620, 400 690, 540 650 S 740 620, 840 670" fill="none" stroke="#0b2545" stroke-width="34"/></svg>Japan Ski Maps</span>
   <select id="resort" aria-label="Resort"></select>
 </header>
 <div id="topbar">
@@ -219,13 +219,13 @@
       <h3>On the hill</h3>
       <ul>
         <li><b>Layers</b>: Terrain (pale topo, the default), Satellite (aerial photo), Blend (photo with shading); your choice is kept. Also contour strength, Lifts &amp; runs, Guide notes and gates, Ski area outline and Slope angle.</li>
-        <li><b>Opening</b>: the app opens over Japan and flies in to your start resort (Happo One until you change it in <b>Layers</b>, Start-up). Tap the map to skip the flight. If the GPS already has a fix inside a map area when you tap OK, it skips the flight and opens on you instead (as <b>Me</b> does). The resort menu at the top names the resort in the middle of the map, and changes as you pan (it shows Resort… when the middle is outside every resort's outline). A resort you pick from it stays named until you move the map.</li>
+        <li><b>Opening</b>: the safety screen shows on your first open each day; later that day the app goes straight to the map. The app opens over Japan, asks for your location if it needs to, and once you've answered flies in to your start resort (Happo One until you change it in <b>Layers</b>, Start-up). Tap the map to skip the flight. If the GPS already has a fix inside a map area, it skips the flight and opens on you instead (as <b>Me</b> does). The resort menu at the top names the resort in the middle of the map, and changes as you pan (it shows Resort… when the middle is outside every resort's outline). A resort you pick from it stays named until you move the map.</li>
         <li><b>North</b>: if the map is turned, tap to put north up. Tap again for heading up (the map turns as you turn). Turn the map yourself with two fingers.</li>
         <li><b>Me</b>: centre on your position. The ± figure is the GPS error; bigger is worse.</li>
         <li><b>Lines</b>: <i>Draw a line</i> (tap points on the map, it shows the length) or <i>Import GPX</i> from Files. Lines stay on the phone and work offline.</li>
         <li><b>Awake</b>: keeps the screen on so GPS keeps going. Uses a lot of battery.</li>
         <li><b>Official trail map</b> (in Layers): the resort's own map, full screen, stored with each area's download. Pinch or double tap to zoom; the arrow button steps through pages and extra maps. The strip at the top shows the season (amber if it's an older map) and who the map belongs to. To use a newer map, save it on the phone and tap <b>Replace</b> under <b>Offline</b>, Official trail maps.</li>
-        <li><b>Track</b>: tap <b>REC</b>, the bottom button on the right (a red ring), to start recording: the button fills red and pulses slowly, and a thin red line runs across the top of the screen while it records. Tap again to stop. Starting also turns on <b>Awake</b>, because a locked screen stops GPS and leaves gaps, and, inside a map area with a GPS fix, centres the map on you and follows you (as <b>Me</b> does). The same switch, plus GPX export, is in Lines. Gaps still appear if the screen locks or you switch apps. If the app closes while recording, the track carries on when you reopen it, and tapping OK turns Awake back on.</li>
+        <li><b>Track</b>: tap <b>REC</b>, the bottom button on the right (a red ring), to start recording: the button fills red and pulses slowly, and a thin red line runs across the top of the screen while it records. Tap again to stop. Starting also turns on <b>Awake</b>, because a locked screen stops GPS and leaves gaps, and, inside a map area with a GPS fix, centres the map on you and follows you (as <b>Me</b> does). The same switch, plus GPX export, is in Lines. Gaps still appear if the screen locks or you switch apps. If the app closes while recording, the track carries on when you reopen it, and your first tap (OK, or anywhere on a later open that day) turns Awake back on.</li>
         <li><b>Battery saver</b> and <b>Dark map</b> (in Layers): GPS every 20 s instead of continuously, and a dimmer map.</li>
         <li><b>SOS</b>: your coordinates in large print, 119 and 110 call buttons, the emergency number for the resort you're in (or your start resort: the patrol where the resort publishes one, otherwise its emergency line or office, with the source), and <i>Text</i> or <i>Copy my position</i>.</li>
         <li><b>Offline</b>: what's stored, how much space it uses, and download or check areas.</li>
@@ -278,12 +278,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261215210417"></script>
+<script src="app.js?v=20261215212229"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261215210417';
+  var V = '20261215212229';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

@@ -29,8 +29,9 @@ async function open(ctx, errs) {
   const ok = await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 60000 }).then(() => true).catch(() => false);
   const secs = (Date.now() - t0) / 1000;
   let fly = null;
-  if (await page.isVisible('#intro-ok').catch(() => false)) {
-    await page.click('#intro-ok');
+  {
+    // The safety screen shows once a day; on a later open that day the app launches by itself.
+    if (await page.isVisible('#intro-ok').catch(() => false)) await page.click('#intro-ok');
     // Opening fly-in from Japan to the start resort: wait for it to land and note where.
     fly = await page.waitForFunction(() => window.__launch && !window.__flying && (window.__launch !== 'me' || window.__named), null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `${window.__launch === 'me' ? 'opened on me (fly-in skipped)' : 'landed'} ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}, top menu: ${document.getElementById('resort').selectedOptions[0].textContent}`; })).catch(() => 'still flying after 20 s');
   }

@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261215210417"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261215212229"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -72,10 +72,10 @@ button:disabled { opacity: .45; }
 button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #topbar { position: absolute; top: calc(var(--sat) + var(--hdr) + 8px); left: 8px; right: 64px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
 #topbar > * { pointer-events: auto; }
-#header { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--sat) + var(--hdr)); padding: calc(var(--sat) + 14px) calc(var(--sar) + 8px) 0 calc(var(--sal) + 12px);
+#header { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--sat) + var(--hdr)); padding: var(--sat) calc(var(--sar) + 8px) 0 calc(var(--sal) + 12px);   /* contents centred in the 46 px below the status bar */
   background: #0b2545; color: #fff; display: flex; align-items: center; gap: 10px; z-index: 3; border-bottom: 1px solid #06172d; }
 #apptitle { font-weight: 700; font-size: 17px; letter-spacing: .01em; white-space: nowrap; flex: none; display: flex; align-items: center; gap: 7px; }
-#logo { width: 38px; height: 25px; flex: none; }
+#logo { width: 38px; height: 28px; flex: none; }
 #resort { margin-left: auto; min-width: 0; max-width: 58vw; height: 28px; padding: 0 26px 0 11px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,.75); color: #fff;
   font-family: inherit; font-size: 14px; font-weight: 600; text-overflow: ellipsis;
   background: #13345e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 11px center / 11px 8px;

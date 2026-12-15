@@ -26,7 +26,7 @@
  },
  "coldStartAfterWeek": {
   "opened": true,
-  "seconds": 2.53,
+  "seconds": 2.542,
   "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One",
   "dateInPage": "Tue Dec 22 2026",
   "trackKept": 51,
@@ -40,7 +40,7 @@
  },
  "weakSignal": {
   "opened": true,
-  "seconds": 5.031,
+  "seconds": 4.454,
   "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One"
  },
  "lowStorage": {

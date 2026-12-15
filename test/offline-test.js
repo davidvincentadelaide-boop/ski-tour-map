@@ -36,7 +36,7 @@ function serve() {
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.waitForFunction(() => window.__map && window.__map.loaded());
   await page.screenshot({ path: path.join(OUT, '00-first-screen.png') });
-  await page.click('#intro-ok');
+  if (await page.isVisible('#intro-ok')) await page.click('#intro-ok');   // the safety screen shows once a day
   await page.evaluate(() => navigator.serviceWorker.ready);
 
   // ---- download the area via the UI
@@ -75,7 +75,7 @@ function serve() {
   page.on('requestfailed', r => { const u = r.url(); if (u.includes('cyberjapandata') || u.includes('/data/contours/')) failed.push('FAILED ' + u); });
   await page.reload();
   await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
-  await page.click('#intro-ok');
+  if (await page.isVisible('#intro-ok')) await page.click('#intro-ok');   // the safety screen shows once a day
   const results = {};
   // ---- OSM lifts, runs and ski-area outlines must load from storage with no network
   const osm = await page.evaluate(async () => {

@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215210417';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215212229';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -7,6 +7,10 @@ const GSI = 'https://cyberjapandata.gsi.go.jp/xyz';
 const TILE_CACHE = 'tiles-v1';
 const DL_CONCURRENCY = 4;            // polite to GSI: few parallel requests
 const LS = window.localStorage;
+// The safety screen shows once per calendar day (phone's local time); later opens that day go straight to the map.
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const introSeenToday = LS.getItem('introDay') === todayKey();
+if (introSeenToday) document.getElementById('intro').hidden = true;   // no flash of the screen before the map loads
 
 let MANIFEST = null;
 let map;
@@ -472,6 +476,7 @@ const OUTLINE_RESORT = { 'Hakuba Goryu': 'goryu', 'Hakuba 47': 'hakuba47', 'Haku
   'Tangram Madarao Ski Circus': 'tangram', 'Madarao Kogen Mountain Resort': 'madarao', 'Myoko Suginohara Ski Resort': 'suginohara',
   'Ikenotaira Onsen ALPEN BLICK Ski Resort': 'ikenotaira', 'Akakura Kanko Ski Resort': 'akakura-kanko', 'Akakura Onsen Ski Area': 'akakura-onsen',
   'Seki Onsen Ski Area': 'seki-onsen' };
+let mapLoaded; const mapReady = new Promise(r => { mapLoaded = r; });   // settles at the map's first 'load'
 let skiOutlines = [], osmLoaded; const osmReady = new Promise(r => { osmLoaded = r; });   // settles after the first lifts & runs load
 // The one resort whose outline holds this point, or null (none, or on a shared boundary inside two).
 function resortAt(lon, lat) {
@@ -530,7 +535,9 @@ function makeMarker() {
   el.innerHTML = `<svg class="cone" viewBox="0 0 60 60"><defs><linearGradient id="cg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1a73e8" stop-opacity=".9"/><stop offset="1" stop-color="#1a73e8" stop-opacity="0"/></linearGradient></defs><path d="M30 51 L12 6 A40 40 0 0 1 48 6 Z" fill="url(#cg)"/></svg><div class="dot"></div>`;
   return new maplibregl.Marker({ element: el, rotationAlignment: 'map' });
 }
+let gpsAnswered; const gpsAnswer = new Promise(r => { gpsAnswered = r; });   // settles at the first fix or error
 function onPos(p) {
+  gpsAnswered();
   const c = p.coords; lastFixAt = Date.now();
   me = { lon: c.longitude, lat: c.latitude, acc: c.accuracy, alt: c.altitude, altAcc: c.altitudeAccuracy, heading: c.heading, speed: c.speed };
   if (!meMarker) meMarker = makeMarker().setLngLat([me.lon, me.lat]).addTo(map);
@@ -575,6 +582,7 @@ async function checkCoverage() {
   el.textContent = inside.length ? 'This area is not fully downloaded: the map may be blank offline here.' : 'You are outside the downloaded map areas: no contours or offline map here.';
 }
 function onPosErr(e) {
+  gpsAnswered();
   gpsErr = e.code === 1 ? 'GPS off: allow Location in Settings' : 'GPS: no fix yet'; renderLine();
   document.getElementById('ro-pos').innerHTML = `<span class="bad">GPS: ${e.code === 1 ? 'permission denied. Allow Location for this app in Settings.' : e.message || 'no fix'}</span>`;
 }
@@ -914,6 +922,32 @@ function renderRec() {
 // A tap from the user (REC spot or the Lines switch). Starting also keeps the screen on, since a locked screen stops GPS
 // and leaves gaps; stopping turns it off again only if it was switched on this way.
 let awakeForTrack = false;
+/* Launch, after OK on the safety screen (or straight away if it was seen today). Location is asked for first, and the
+   fly-in waits for the answer, so iOS's location prompt comes before the animation, not on top of it. */
+async function waitForLocationAnswer() {
+  let perm = null;
+  try { perm = await navigator.permissions.query({ name: 'geolocation' }); } catch (e) {}
+  if (perm && perm.state !== 'prompt') return;            // already allowed or refused: no prompt will show
+  const waits = [gpsAnswer, sleep(perm ? 20000 : 5000)];  // a fix or an error also means it was answered
+  if (perm) waits.push(new Promise(r => perm.addEventListener('change', r, { once: true })));
+  await Promise.race(waits);
+}
+// Things iOS only allows from a tap: the compass and a resumed track's Awake.
+function tapOnlyStarts() {
+  enableCompass();
+  // A track still recording from last time: keep the screen on again, as starting REC does (iOS drops the wake lock on close).
+  // Marked first, so a tap that is itself REC stopping the track turns Awake off again.
+  if (tracking && !awake) { awakeForTrack = true; setAwake(true).then(() => { if (!awake) awakeForTrack = false; }); }
+}
+async function launch(fromTap) {
+  hide('intro'); LS.setItem('skiareaSeen', '1'); LS.setItem('introDay', todayKey());
+  if (fromTap) tapOnlyStarts();
+  else document.addEventListener('pointerdown', tapOnlyStarts, { once: true, capture: true });   // the first touch does it
+  if (!gpsStarted) startGps();
+  await waitForLocationAnswer();
+  await mapReady;                         // a same-day reopen launches at once: don't fly over a map still loading
+  startFlyIn();
+}
 /* Start resort: the app opens over Japan and flies in to it after the first screen. Happo One until changed. */
 const HOME_KEY = 'homeResort';
 function homeResort() { const id = LS.getItem(HOME_KEY) || 'happo-one'; return allResorts().find(r => r.id === id) || allResorts().find(r => r.id === 'happo-one'); }
@@ -1357,7 +1391,12 @@ async function init() {
     c.moveTo(16, 22); c.lineTo(40, 22); c.moveTo(16, 32); c.lineTo(40, 32); c.stroke();      // bars
     map.addImage('gate-ic', c.getImageData(0, 0, S, S), { pixelRatio: 2 });
   });
-  map.on('load', () => { applyMode(); loadLines(); loadOsm().finally(() => osmLoaded()); loadGuide(); loadTrack(); });
+  // First-load setup. MapLibre's 'load' can fail to fire offline when tiles for the view aren't stored, though the style
+  // is ready; so also run on 'idle' or once the style reports loaded. Runs once.
+  let setupDone = false;
+  const firstLoad = () => { if (setupDone || !map.isStyleLoaded()) return; setupDone = true; mapLoaded(); applyMode(); loadLines(); loadOsm().finally(() => osmLoaded()); loadGuide(); loadTrack(); };
+  map.on('load', firstLoad); map.on('idle', firstLoad);
+  const poll = setInterval(() => { if (setupDone) clearInterval(poll); else firstLoad(); }, 500);
   window.__map = map;
 
   fillResorts();
@@ -1391,10 +1430,8 @@ async function init() {
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 
-  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); if (!gpsStarted) startGps(); enableCompass(); startFlyIn();
-    // A track still recording from last time: keep the screen on again, as starting REC does (iOS drops the wake lock on close).
-    if (tracking && !awake) setAwake(true).then(() => { awakeForTrack = awake; });
-  };
+  document.getElementById('intro-ok').onclick = () => launch(true);
+  if (introSeenToday) launch(false);
   // Tap or drag on the map during the fly-in skips it.
   ['pointerdown', 'wheel'].forEach(t => map.getCanvasContainer().addEventListener(t, skipFlyIn, { capture: true, passive: true }));
   setTimeout(() => prefetchOverview(), 4000);
