@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215070843';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215080243';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -857,8 +857,15 @@ function renderRec() {
 // A tap from the user (REC spot or the Lines switch). Starting also keeps the screen on, since a locked screen stops GPS
 // and leaves gaps; stopping turns it off again only if it was switched on this way.
 let awakeForTrack = false;
+function centreOnMe() {
+  follow = true; document.getElementById('btn-centre').classList.add('on');
+  if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
+}
 async function userSetTracking(on) {
   setTracking(on);
+  // Starting a track is a "where am I now" moment: centre and follow, as Me does, but only with a GPS fix inside a
+  // map area ('ok' stored or 'partial' not downloaded), so tapping REC at home doesn't throw the map away. Stopping never moves it.
+  if (on && me && (covState === 'ok' || covState === 'partial')) centreOnMe();
   if (on && !awake) { await setAwake(true); awakeForTrack = awake; }
   else if (!on && awakeForTrack) { awakeForTrack = false; if (awake) setAwake(false); }
 }
@@ -1271,10 +1278,7 @@ async function init() {
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 
   document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); startGps(); enableCompass(); };
-  document.getElementById('btn-centre').onclick = () => {
-    follow = true; document.getElementById('btn-centre').classList.add('on');
-    if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
-  };
+  document.getElementById('btn-centre').onclick = centreOnMe;
   document.getElementById('btn-compass').onclick = onCompassBtn;
   document.getElementById('btn-layers').onclick = () => show('layers');
   document.getElementById('btn-trailmap').onclick = () => { hide('layers'); openTrailmap(); };

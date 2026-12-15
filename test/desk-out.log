@@ -1,6 +1,6 @@
 {
  "download": {
-  "minutes": 2.5
+  "minutes": 3.1
  },
  "selfCheckOffline": [
   "App: stored ✓",
@@ -12,7 +12,7 @@
   "run": "パノラマ林道",
   "fixes": 50,
   "markerMoves": 49,
-  "distinctElevations": 49,
+  "distinctElevations": 50,
   "trackPoints": 50,
   "quickSwitch": {
    "tracking": true,
@@ -24,7 +24,7 @@
  },
  "coldStartAfterWeek": {
   "opened": true,
-  "seconds": 1.519,
+  "seconds": 1.254,
   "dateInPage": "Tue Dec 22 2026",
   "trackKept": 50,
   "selfCheck": [
@@ -33,11 +33,11 @@
    "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,876 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
    "Trail maps: 15 built inOlder season or unknown: Hakuba Cortina, Hakuba Norikura, Tsugaike, Hakuba Iwatake, Seki Onsen, Akakura Kanko, Akakura Onsen, Suginohara, Lotte Arai"
   ],
-  "liftsOnScreen": 26
+  "liftsOnScreen": 10
  },
  "weakSignal": {
   "opened": true,
-  "seconds": 5.372
+  "seconds": 4.361
  },
  "lowStorage": {
   "status": "Phone storage is full, so Madarao & Tangram is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.",

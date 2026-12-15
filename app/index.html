@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215070843">
+<link rel="stylesheet" href="style.css?v=20261215080243">
 </head>
 <body>
 <script>
@@ -219,7 +219,7 @@
         <li><b>Lines</b>: <i>Draw a line</i> (tap points on the map, it shows the length) or <i>Import GPX</i> from Files. Lines stay on the phone and work offline.</li>
         <li><b>Awake</b>: keeps the screen on so GPS keeps going. Uses a lot of battery.</li>
         <li><b>Official trail map</b> (in Layers): the resort's own map, full screen, stored with each area's download. Pinch or double tap to zoom; the arrow button steps through pages and extra maps. The strip at the top shows the season (amber if it's an older map) and who the map belongs to. To use a newer map, save it on the phone and tap <b>Replace</b> under <b>Offline</b>, Official trail maps.</li>
-        <li><b>Track</b>: tap <b>○ REC</b> at the end of the position line to start recording (it turns red, <b>● REC</b>); tap again to stop. Starting also turns on <b>Awake</b>, because a locked screen stops GPS and leaves gaps. The same switch, plus GPX export, is in Lines. Gaps still appear if the screen locks or you switch apps.</li>
+        <li><b>Track</b>: tap <b>○ REC</b> at the end of the position line to start recording (it turns red, <b>● REC</b>); tap again to stop. Starting also turns on <b>Awake</b>, because a locked screen stops GPS and leaves gaps, and, inside a map area with a GPS fix, centres the map on you and follows you (as <b>Me</b> does). The same switch, plus GPX export, is in Lines. Gaps still appear if the screen locks or you switch apps.</li>
         <li><b>Battery saver</b> and <b>Dark map</b> (in Layers): GPS every 20 s instead of continuously, and a dimmer map.</li>
         <li><b>SOS</b>: your coordinates in large print, 119 and 110 call buttons, the nearest resort's patrol number where the official map gives one, and <i>Text</i> or <i>Copy my position</i>.</li>
         <li><b>Offline</b>: what's stored, how much space it uses, and download or check areas.</li>
@@ -272,12 +272,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261215070843"></script>
+<script src="app.js?v=20261215080243"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261215070843';
+  var V = '20261215080243';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;
