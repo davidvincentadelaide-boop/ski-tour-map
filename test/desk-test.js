@@ -32,7 +32,7 @@ async function open(ctx, errs) {
   if (await page.isVisible('#intro-ok').catch(() => false)) {
     await page.click('#intro-ok');
     // Opening fly-in from Japan to the start resort: wait for it to land and note where.
-    fly = await page.waitForFunction(() => !window.__flying, null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `landed ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}`; })).catch(() => 'still flying after 20 s');
+    fly = await page.waitForFunction(() => window.__launch && !window.__flying, null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `${window.__launch === 'me' ? 'opened on me (fly-in skipped)' : 'landed'} ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}`; })).catch(() => 'still flying after 20 s');
   }
   return { page, ok, secs, fly };
 }
@@ -69,7 +69,7 @@ async function selfCheck(page) {
   server.kill(); await sleep(500); await ctx.setOffline(true);
   await page.reload(); await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
   if (await page.isVisible('#intro-ok')) await page.click('#intro-ok');
-  R.flyInOffline = await page.waitForFunction(() => !window.__flying, null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `landed ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}`; })).catch(() => 'still flying after 20 s');
+  R.flyInOffline = await page.waitForFunction(() => window.__launch && !window.__flying, null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `${window.__launch === 'me' ? 'opened on me (fly-in skipped)' : 'landed'} ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}`; })).catch(() => 'still flying after 20 s');
   R.overviewStored = await page.evaluate(async () => { const ks = await cacheKeySet(); return overviewUrls().filter(u => ks.has(u)).length + ' of ' + overviewUrls().length; });
 
   // 2. self-check offline

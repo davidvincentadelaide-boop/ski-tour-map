@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215104830';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215110418';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -892,12 +892,22 @@ let flyIn = null;   // { target } while the opening flight runs
 async function startFlyIn() {
   const r = homeResort(); if (!r) return;
   const target = { center: [r.center[1], r.center[0]], zoom: 14 };
+  // On the mountain: if GPS already has a fix inside a map area, open on the user (as Me) instead of flying.
+  // Never waits for GPS: with no fix yet (or outside every area) the flight plays.
+  if (await onMountain()) { window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); return; }
+  window.__launch = 'fly';
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { map.jumpTo(target); return; }
   flyIn = { target }; window.__flying = true;
   await prefetchOverview(1500);          // online: get the low-zoom tiles first so the flight isn't grey
   if (!flyIn) return;                    // skipped while waiting
+  if (await onMountain()) { endFlyIn(); window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); return; }   // a fix came in before take-off
   map.flyTo({ ...target, duration: 4500, curve: 1.3, essential: true });
   map.once('moveend', endFlyIn);
+}
+async function onMountain() {
+  if (!me) return false;
+  if (covState == null) await checkCoverage();   // local polygons only, no network wait
+  return covState === 'ok' || covState === 'partial';
 }
 function endFlyIn() { flyIn = null; window.__flying = false; }
 function skipFlyIn() {
@@ -1324,10 +1334,13 @@ async function init() {
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 
-  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); startGps(); enableCompass(); startFlyIn(); };
+  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); if (!gpsStarted) startGps(); enableCompass(); startFlyIn(); };
   // Tap or drag on the map during the fly-in skips it.
   ['pointerdown', 'wheel'].forEach(t => map.getCanvasContainer().addEventListener(t, skipFlyIn, { capture: true, passive: true }));
   setTimeout(() => prefetchOverview(), 4000);
+  // If location was allowed before, start GPS now, behind the first screen, so a fix may be ready by OK.
+  // (No prompt is shown this way; a first-time prompt still waits for OK.)
+  try { navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && !gpsStarted) startGps(); }, () => {}); } catch (e) {}
   const hs = document.getElementById('homeresort');
   hs.innerHTML = allResorts().map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join(''); hs.value = homeResort().id;
   hs.onchange = () => LS.setItem(HOME_KEY, hs.value);
