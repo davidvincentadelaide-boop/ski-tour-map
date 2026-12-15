@@ -1,12 +1,12 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261214201516';
+const VERSION = 'shell-20261215010459';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261214201516';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261215010459';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'fonts/Noto Sans Regular/0-255.pbf',
-  'data/areas.json', 'data/resorts.geojson', 'data/guide.json', 'data/declination.json', 'guide.html',
+  'data/areas.json', 'data/trailmaps.json', 'data/resorts.geojson', 'data/guide.json', 'data/declination.json', 'guide.html',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-192.png', 'icons/maskable-512.png',
 ];
 
@@ -18,7 +18,7 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
-const isTile = (u) => u.hostname === 'cyberjapandata.gsi.go.jp' || u.pathname.includes('/data/contours/');
+const isTile = (u) => u.hostname === 'cyberjapandata.gsi.go.jp' || u.pathname.includes('/data/contours/') || u.pathname.includes('/data/trailmaps/');
 
 // Weak mountain signal can leave a request hanging for a minute. Give the network a few seconds, then use storage.
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);

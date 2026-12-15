@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214201516">
+<link rel="stylesheet" href="style.css?v=20261215010459">
 </head>
 <body>
 <script>
@@ -115,7 +116,7 @@
     <div id="st-areas"></div>
     <div id="tm-sec" class="area">
       <div class="top"><b class="grow">Official trail maps</b><span id="tm-count" class="small"></span></div>
-      <p class="hint">The resort's own map, for reading which runs, gates and closed areas it marks. They are the resorts' copyright, so this app doesn't publish them: save the PDF or picture on this phone (the link opens the resort's site), then tap <b>Add</b>. It is stored on this phone and opens offline. To swap in a newer map, tap <b>Replace</b>.</p>
+      <p class="hint">Each resort's own map, credited to the resort, stored with that area's download and opened offline. To use a newer one, save it on this phone and tap <b>Replace</b>; <b>Use built-in</b> goes back.</p>
       <p id="tm-status" class="small" aria-live="polite"></p>
       <div id="tm-list"></div>
     </div>
@@ -193,8 +194,9 @@
     <button id="tm-close" class="close" aria-label="Close trail map">✕</button>
   </div>
   <div id="tm-season" hidden></div>
+  <div id="tm-credit" hidden></div>
   <div id="tm-stage"><img id="tm-img" alt="Official trail map" draggable="false" hidden></div>
-  <div id="tm-empty" hidden><p class="big">No trail map stored for <span id="tm-empty-name"></span>.</p><p class="hint">Save the resort's map on this phone, then add it under Offline, Official trail maps.</p><button id="tm-add" class="primary">Add a trail map</button></div>
+  <div id="tm-empty" hidden><p id="tm-empty-title" class="big"></p><p id="tm-empty-hint" class="hint"></p><button id="tm-add" class="primary">Add a trail map</button></div>
 </div>
 
 <div id="help" class="modal" hidden>
@@ -205,7 +207,6 @@
       <ol>
         <li>Add the app to your Home Screen (Share, then Add to Home Screen) and always open it from there.</li>
         <li>On wifi, tap <b>Offline</b>, tick each area you need and tap <b>Download selected</b>. Keep the app open with the screen on until every area says <b>Fully stored ✓</b>. It can take a while.</li>
-        <li>Official trail maps: in <b>Offline</b>, under Official trail maps, tap <b>Get it from the resort</b>, save the PDF or picture to Files, then tap <b>Add</b>. Use the current season's map where there is one.</li>
         <li>Tap <b>Offline</b>, <b>Self-check</b>: it reads every stored file and lists anything missing. Then turn on airplane mode, close the app fully, reopen it and look at each area.</li>
         <li>Each time you're on wifi during the trip, open the app once to pick up updates, then tap <b>Offline</b>, <b>Check all</b>. A red bar at the top means something is missing: tap <b>Download / resume</b>.</li>
         <li>Keep a few GB free on the phone. If it runs short of space, iOS may clear stored maps.</li>
@@ -217,7 +218,7 @@
         <li><b>Me</b>: centre on your position. The ± figure is the GPS error; bigger is worse.</li>
         <li><b>Lines</b>: <i>Draw a line</i> (tap points on the map, it shows the length) or <i>Import GPX</i> from Files. Lines stay on the phone and work offline.</li>
         <li><b>Awake</b>: keeps the screen on so GPS keeps going. Uses a lot of battery.</li>
-        <li><b>Official trail map</b> (in Layers): the resort's own map, full screen. Pinch or double tap to zoom; the season is shown at the top and an older map is marked. Add or replace maps under <b>Offline</b>, Official trail maps.</li>
+        <li><b>Official trail map</b> (in Layers): the resort's own map, full screen, stored with each area's download. Pinch or double tap to zoom; the arrow button steps through pages and extra maps. The strip at the top shows the season (amber if it's an older map) and who the map belongs to. To use a newer map, save it on the phone and tap <b>Replace</b> under <b>Offline</b>, Official trail maps.</li>
         <li><b>Track</b> (in Lines): records where you go while the app is open, saved on the phone, exported as GPX. Gaps appear whenever the screen was locked.</li>
         <li><b>Battery saver</b> and <b>Dark map</b> (in Layers): GPS every 20 s instead of continuously, and a dimmer map.</li>
         <li><b>SOS</b>: your coordinates in large print, 119 and 110 call buttons, the nearest resort's patrol number where the official map gives one, and <i>Text</i> or <i>Copy my position</i>.</li>
@@ -271,12 +272,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261214201516"></script>
+<script src="app.js?v=20261215010459"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261214201516';
+  var V = '20261215010459';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

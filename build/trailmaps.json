@@ -1,0 +1,54 @@
+{
+  "_about": "Official trail maps bundled with each area download. One entry per resort; the first map is the main one, any others are extras. 'file' is a name in trailmaps-src/ (the first one present is used, so list the newest first). Run: python3 build/trailmaps.py. 'holder' is the credit after the copyright sign; 'domain' is the site the file came from.",
+  "happo-one": [
+    {"files": ["happo-one_2026-27_en.pdf", "course_map.pdf", "happo-one_2025-26.pdf"], "season_by_file": {"happo-one_2026-27_en.pdf": "2026-27", "course_map.pdf": "2026-27", "happo-one_2025-26.pdf": "2025-26"}, "holder": "Happo-one", "domain": "happo-one.jp"}
+  ],
+  "goryu": [
+    {"files": ["goryu-47_2026-27_en.pdf", "hakuba-goryu_2025-26.pdf"], "season_by_file": {"goryu-47_2026-27_en.pdf": "2026-27", "hakuba-goryu_2025-26.pdf": "2025-26"}, "holder": "Hakuba Goryu", "domain": "hakubagoryu.jp"}
+  ],
+  "hakuba47": [
+    {"files": ["goryu-47_2026-27_en.pdf", "hakuba-47_2025-26.pdf"], "season_by_file": {"goryu-47_2026-27_en.pdf": "2026-27", "hakuba-47_2025-26.pdf": "2025-26"}, "holder_by_file": {"goryu-47_2026-27_en.pdf": "Hakuba Goryu & Hakuba47", "hakuba-47_2025-26.pdf": "Hakuba47"}, "domain_by_file": {"goryu-47_2026-27_en.pdf": "hakubagoryu.jp", "hakuba-47_2025-26.pdf": "hakuba47.co.jp"}}
+  ],
+  "iwatake": [
+    {"files": ["iwatake_2025-26.pdf"], "season": "2025-26", "holder": "Hakuba Iwatake Mountain Resort", "domain": "iwatake-mountain-resort.com"},
+    {"files": ["hakuba-valley_2026_en.pdf"], "season": "2026-27", "label": "Hakuba Valley map", "holder": "Hakuba Valley", "domain": "hakubavalley.com"}
+  ],
+  "cortina": [
+    {"files": ["hakuba-cortina_2023-24.pdf"], "season": "2023-24", "holder": "Hakuba Cortina", "domain": "hakubacortina.jp"},
+    {"files": ["hakuba-valley_2026_en.pdf"], "season": "2026-27", "label": "Hakuba Valley map", "holder": "Hakuba Valley", "domain": "hakubavalley.com"}
+  ],
+  "tsugaike": [
+    {"files": ["tsugaike-kogen_2024-25.pdf"], "season": "2024-25", "holder": "Tsugaike Mountain Resort", "domain": "tsugaike.gr.jp",
+     "note": "The new six-seat T3 lift replaces the Hannoki No. 3 quad in late December 2026: that lift line on this map is out of date."},
+    {"files": ["hakuba-valley_2026_en.pdf"], "season": "2026-27", "label": "Hakuba Valley map", "holder": "Hakuba Valley", "domain": "hakubavalley.com"}
+  ],
+  "norikura": [
+    {"files": ["norikura_2025-26_en.pdf", "norikura_2024-25.pdf"], "season_by_file": {"norikura_2025-26_en.pdf": "2025-26", "norikura_2024-25.pdf": "2024-25"}, "holder": "Hakuba Norikura", "domain": "hakunori.com",
+     "note_by_file": {"norikura_2024-25.pdf": "The old No. 2 lift has since been removed."}}
+  ],
+  "madarao": [
+    {"files": ["madarao_2025-26.pdf"], "season": "2025-26", "holder": "Madarao Mountain Resort", "domain": "madarao.jp"}
+  ],
+  "tangram": [
+    {"files": ["tangram_2026-27.jpg", "tangram_2024-25.jpg"], "season_by_file": {"tangram_2026-27.jpg": "2026-27", "tangram_2024-25.jpg": "2024-25"}, "holder": "Tangram Ski Circus", "domain": "tangram.jp"}
+  ],
+  "lotte-arai": [
+    {"files": ["lotte-arai_2025-26.pdf"], "season": "2025-26", "holder": "Lotte Arai Resort", "domain": "lottearai.com"}
+  ],
+  "akakura-kanko": [
+    {"files": ["akakura-kanko_2025-26.webp"], "season": "2025-26", "holder": "Akakura Kanko Resort", "domain": "akakan.jp"},
+    {"files": ["akakura-kanko_no-skiing_2025-26.pdf"], "season": "2025-26", "label": "No-skiing areas", "holder": "Akakura Kanko Resort", "domain": "akakan.jp"}
+  ],
+  "akakura-onsen": [
+    {"files": ["akakura-onsen_2021-22_myokotourism.jpg"], "season": "2021-22", "holder": "Myoko Tourism", "domain": "myoko.tv", "official": false}
+  ],
+  "ikenotaira": [
+    {"files": ["ikenotaira_2026-27.jpg"], "season": "2026-27", "holder": "Ikenotaira Onsen Alpen Blick", "domain": "alpenblick-resort.com"}
+  ],
+  "suginohara": [
+    {"files": ["suginohara_2025-26.pdf"], "season": "2025-26", "holder": "Myoko Suginohara", "domain": "princehotels.co.jp"}
+  ],
+  "seki-onsen": [
+    {"files": ["seki-onsen_2025-26_stitched.png"], "season": "2025-26", "holder": "Seki Onsen", "domain": "sekionsen.com"}
+  ]
+}

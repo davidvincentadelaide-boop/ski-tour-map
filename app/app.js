@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261214201516';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215010459';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -935,7 +935,7 @@ async function selfCheck() {
   for (const a of MANIFEST.areas) {
     const rec = await storedRecord(a.id); if (!rec.downloaded && !rec.selected) continue; any = true;
     const urls = areaUrls(a); const missing = urls.filter(u => !keys.has(u));
-    const by = {}; for (const u of missing) { const L = Object.keys(a.layers).find(n => { const t = a.layers[n].url; return u.includes(t.split('{z}')[0].replace(/^data\//, '')); }) || (u.includes('/data/osm/') ? 'lifts & runs' : 'other'); by[L] = (by[L] || 0) + 1; }
+    const by = {}; for (const u of missing) { const L = Object.keys(a.layers).find(n => { const t = a.layers[n].url; return u.includes(t.split('{z}')[0].replace(/^data\//, '')); }) || (u.includes('/data/osm/') ? 'lifts & runs' : u.includes('/data/trailmaps/') ? 'trail map pages' : 'other'); by[L] = (by[L] || 0) + 1; }
     // Open a sample of stored tiles to make sure they read back (not just listed).
     const stored = urls.filter(u => keys.has(u)); let broken = 0;
     for (let i = 0; i < Math.min(40, stored.length); i++) { const u = stored[Math.floor(i * stored.length / 40)]; try { const r = await tiles.match(u); if (!r) broken++; else if (r.headers.get('x-empty') !== '1') { const b = await r.clone().blob(); if (!b.size) broken++; } } catch (e) { broken++; } }
@@ -947,29 +947,35 @@ async function selfCheck() {
     rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + urls.length.toLocaleString() + ' files stored ✓' : `MISSING ${missing.length.toLocaleString()} of ${urls.length.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored file(s) unreadable` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
   }
   if (!any) rows.push('<li class="bad">No areas downloaded yet.</li>');
-  // Official trail maps: optional, added by the user; check each one opens.
+  // Official trail maps: built-in pages are checked with each area above; here, maps added on this phone and coverage.
   try {
     const tms = await idb.all('trailmaps'); let bad = 0;
     for (const t of tms) { try { for (const b of t.pages) { if (!b || !b.size) { bad++; break; } const bm = await createImageBitmap(b.slice(0, b.size, b.type)); bm.close && bm.close(); } } catch (e) { bad++; } }
-    const ids = new Set(tms.map(t => t.id)), none = allResorts().filter(r => !ids.has(r.id)).map(r => r.name);
-    const old = tms.filter(t => { const s = seasonStart(t.season); return s === null || s < seasonStart(seasonNow()); }).length;
-    rows.push(`<li class="${bad ? 'bad' : (none.length || old ? 'warn' : 'ok')}">Trail maps: ${tms.length} of ${allResorts().length} stored${bad ? `; ${bad} won't open: add again` : ''}${old ? `; ${old} older season or unknown` : ''}${none.length ? `<br><span class="small">None for: ${none.join(', ')}</span>` : ''}</li>`);
+    const mine = Object.fromEntries(tms.map(t => [t.id, t])), cur = seasonStart(seasonNow());
+    const main = (r) => mine[r.id] || (TRAILMAPS[r.id] || [])[0];
+    const none = allResorts().filter(r => !main(r)).map(r => r.name);
+    const old = allResorts().filter(r => { const m = main(r); if (!m) return false; const s = seasonStart(m.season); return s === null || s < cur; }).map(r => r.name);
+    const nb = allResorts().filter(r => (TRAILMAPS[r.id] || []).length).length;
+    rows.push(`<li class="${bad ? 'bad' : (none.length || old.length ? 'warn' : 'ok')}">Trail maps: ${nb} built in${tms.length ? `, ${tms.length} added on this phone` : ''}${bad ? `; ${bad} added map(s) won't open: add again` : ''}${old.length ? `<br><span class="small">Older season or unknown: ${old.join(', ')}</span>` : ''}${none.length ? `<br><span class="small">No map for: ${none.join(', ')}</span>` : ''}</li>`);
   } catch (e) { rows.push('<li class="bad">Trail maps: could not read</li>'); }
   out.innerHTML = `<ul class="sclist">${rows.join('')}</ul><p class="small">Checked ${new Date().toLocaleTimeString()}. This reads what is stored on this phone, the same files the map uses with no signal.</p>`;
 }
 
-/* ------------------------------------------------------------ official trail maps (loaded on the phone, viewed full screen) */
-// The resort's own map is copyright: it is not published with this app. You save it on the phone from the resort's
-// site and add it here; it stays in this phone's storage and opens offline. Links: where to get the current one.
-const TRAILMAP_SRC = {
-  'happo-one': 'https://www.happo-one.jp/wp2019/wp-content/themes/happo-one2020/img/info/pamphlet/2026-2027/course_map.pdf',
-  'goryu': 'https://www.hakubagoryu.jp/wp/wp-content/uploads/2026/10/2de59d0c48dc7993a922021766874672.pdf',
-  'hakuba47': 'https://www.hakubagoryu.jp/wp/wp-content/uploads/2026/10/2de59d0c48dc7993a922021766874672.pdf',
-  'iwatake': 'https://iwatake-mountain-resort.com/wp-content/uploads/2026/02/2025_JAP_A4_ol_t_s.pdf',
-  'norikura': 'https://www.hakunori.com/cms/wp-content/themes/hakunori/img/hakunori_gelande_map2025.pdf',
-  'tangram': 'https://www.tangram.jp/ski/ski/map.php',
-  'ikenotaira': 'https://alpenblick-resort.com/wp-content/uploads/2026/10/alpen-blick-ski-resort-map-2026-27-JA-webversion.jpg',
-};
+/* ------------------------------------------------------------ official trail maps (built in, or added on the phone; full-screen viewer) */
+// Built-in maps: data/trailmaps.json (made by build/trailmaps.py), one list per resort, first = main map, then extras.
+// Their page images are stored with the area download. A map the user adds on the phone (IndexedDB) replaces the main one.
+let TRAILMAPS = {};
+async function loadTrailmapList() {
+  try { TRAILMAPS = await (await fetch(BASE + 'data/trailmaps.json')).json(); } catch (e) { TRAILMAPS = {}; }
+  // Add each resort's map pages to its area's download, so they are stored, counted and checked with the tiles.
+  for (const a of MANIFEST.areas) {
+    const extra = a.resorts.flatMap(r => (TRAILMAPS[r.id] || []).flatMap(m => m.pages.map(pg => pg.url)));
+    const have = new Set(a.files || []);
+    a.files = [...(a.files || []), ...extra.filter(u => !have.has(u))];
+    const add = a.resorts.flatMap(r => (TRAILMAPS[r.id] || []).flatMap(m => m.pages)).reduce((n, pg) => n + (pg.bytes || 0), 0);
+    a.bytes_total_est = (a.bytes_total_est || 0) + add;
+  }
+}
 const TM_MAX_SIDE = 4096, TM_MAX_PX = 16e6, TM_MAX_PAGES = 4;   // readable when zoomed, inside iPhone's canvas limit
 function seasonNow(d = new Date()) { const y = d.getMonth() >= 5 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${String((y + 1) % 100).padStart(2, '0')}`; }
 function seasonStart(s) { const m = /^(20\d\d)\s*[-–/]\s*(\d\d|20\d\d)$/.exec(String(s || '').trim()); return m ? +m[1] : null; }
@@ -1041,56 +1047,85 @@ async function renderTrailmaps() {
   const box = document.getElementById('tm-list'); if (!box) return;
   const have = Object.fromEntries((await idb.all('trailmaps').catch(() => [])).map(t => [t.id, t]));
   const cur = seasonStart(seasonNow());
-  let n = 0, bytes = 0;
+  let nb = 0, nu = 0, bytes = 0;
   box.innerHTML = '';
   for (const a of MANIFEST.areas) for (const r of a.resorts) {
-    const t = have[r.id]; if (t) { n++; bytes += t.bytes || 0; }
-    const ss = t && seasonStart(t.season);
+    const t = have[r.id], bi = (TRAILMAPS[r.id] || [])[0];
+    if (t) { nu++; bytes += t.bytes || 0; } if (bi) nb++;
+    const m = t || bi, ss = m && seasonStart(m.season), old = m && (ss === null || ss < cur);
+    const what = t ? `Your map: ${t.season ? esc(t.season) : 'season unknown'}${old ? ' (older)' : ''} · ${fmtMB(t.bytes || 0)}${bi ? ' (replaces the built-in one)' : ''}`
+      : bi ? `Built in: ${esc(bi.season || 'season unknown')}${old ? ' (older)' : ''} · ${esc(bi.domain || '')}${(TRAILMAPS[r.id] || []).length > 1 ? ` · +${TRAILMAPS[r.id].length - 1} more` : ''}`
+      : 'No trail map stored';
     const row = document.createElement('div'); row.className = 'tmrow';
-    row.innerHTML = `<div class="tmname"><b>${esc(r.name)}</b> <span class="${t ? (ss !== null && ss < cur ? 'old' : (ss === null ? 'old' : 'ok')) : 'none'}">${t ? `${t.season ? esc(t.season) : 'season unknown'}${ss !== null && ss < cur ? ' (older)' : ''} · ${fmtMB(t.bytes || 0)}` : 'No trail map stored'}</span>
-      ${TRAILMAP_SRC[r.id] ? `<a class="small" href="${TRAILMAP_SRC[r.id]}" target="_blank" rel="noopener">Get it from the resort</a>` : ''}</div>
-      <div class="btns">${t ? '<button data-a="view">View</button>' : ''}<label class="filebtn">${t ? 'Replace' : 'Add'}<input type="file" accept="application/pdf,image/*,.pdf"></label>${t ? '<button data-a="del">Remove</button>' : ''}</div>`;
+    row.innerHTML = `<div class="tmname"><b>${esc(r.name)}</b> <span class="${m ? (old ? 'old' : 'ok') : 'none'}">${what}</span></div>
+      <div class="btns">${m ? '<button data-a="view">View</button>' : ''}<label class="filebtn">${m ? 'Replace' : 'Add'}<input type="file" accept="application/pdf,image/*,.pdf"></label>${t ? `<button data-a="del">${bi ? 'Use built-in' : 'Remove'}</button>` : ''}</div>`;
     row.querySelector('input').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) addTrailmap(r, f); };
     const v = row.querySelector('[data-a=view]'); if (v) v.onclick = () => { hide('storage'); openTrailmap(r.id); };
-    const d = row.querySelector('[data-a=del]'); if (d) d.onclick = async () => { if (confirm(`Remove the ${r.name} trail map from this phone?`)) { await idb.del('trailmaps', r.id); renderTrailmaps(); } };
+    const d = row.querySelector('[data-a=del]'); if (d) d.onclick = async () => { if (confirm(bi ? `Remove your ${r.name} map and go back to the built-in one?` : `Remove the ${r.name} trail map from this phone?`)) { await idb.del('trailmaps', r.id); renderTrailmaps(); } };
     box.appendChild(row);
   }
-  document.getElementById('tm-count').textContent = `${n} of ${allResorts().length} stored${bytes ? `, ${fmtMB(bytes)}` : ''}`;
+  document.getElementById('tm-count').textContent = `${nb} of ${allResorts().length} built in${nu ? `, ${nu} added on this phone (${fmtMB(bytes)})` : ''}`;
 }
 
 // Full-screen viewer: one finger pans, two fingers zoom, double tap zooms in or back out.
-const tmv = { r: null, rec: null, page: 0, url: null, s: 1, x: 0, y: 0, fit: 1, iw: 0, ih: 0, pts: new Map(), last: null, tap: 0 };
+const tmv = { r: null, sheets: [], i: 0, rec: null, url: null, s: 1, x: 0, y: 0, fit: 1, iw: 0, ih: 0, pts: new Map(), last: null, tap: 0 };
 function currentResortId() { const v = document.getElementById('resort').value; if (v) return v; const n = nearestResort(); return n ? n.r.id : allResorts()[0].id; }
+// Every page the viewer can show for one resort: your own map (if added) in place of the built-in main map, then the extras.
+async function trailmapSheets(id) {
+  const r = allResorts().find(x => x.id === id), mine = await idb.get('trailmaps', id).catch(() => null), built = TRAILMAPS[id] || [];
+  const maps = [];
+  if (mine && mine.pages && mine.pages.length) maps.push({ mine: true, season: mine.season, file: mine.name, pages: mine.pages.map((b, k) => ({ blob: b, w: (mine.dims || [])[k]?.[0], h: (mine.dims || [])[k]?.[1] })) });
+  else if (built[0]) maps.push(built[0]);
+  maps.push(...built.slice(1));
+  const out = [];
+  for (const m of maps) m.pages.forEach((pg, k) => out.push({ r, m, pg, k, n: m.pages.length }));
+  return out;
+}
+function credit(r, m) {
+  if (m.mine) return `${r.name} · Added on this phone${m.file ? ` (${m.file})` : ''}`;
+  const who = m.official === false ? `Trail map, © ${m.holder} (not the resort's own)` : `Official trail map, © ${m.holder}`;
+  return `${r.name}${m.label ? `: ${m.label}` : ''} · ${who} · ${m.domain}`;
+}
 async function openTrailmap(id) {
   id = id || currentResortId();
   const sel = document.getElementById('tm-resort');
   if (!sel.options.length) for (const r of allResorts()) { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; sel.appendChild(o); }
   sel.value = id;
-  const have = new Set((await idb.all('trailmaps').catch(() => [])).map(t => t.id));
-  for (const o of sel.options) o.textContent = allResorts().find(r => r.id === o.value).name + (have.has(o.value) ? '' : ' (none)');
+  const mine = new Set((await idb.all('trailmaps').catch(() => [])).map(t => t.id));
+  for (const o of sel.options) o.textContent = allResorts().find(r => r.id === o.value).name + (mine.has(o.value) || (TRAILMAPS[o.value] || []).length ? '' : ' (none)');
   show('tmview'); await showTrailmap(id, 0);
 }
-async function showTrailmap(id, page) {
-  const r = allResorts().find(x => x.id === id); tmv.r = r; tmv.page = page;
-  const rec = await idb.get('trailmaps', id).catch(() => null); tmv.rec = rec;
-  const img = document.getElementById('tm-img'), empty = document.getElementById('tm-empty'), seas = document.getElementById('tm-season'), pg = document.getElementById('tm-page');
+async function showTrailmap(id, i) {
+  const r = allResorts().find(x => x.id === id); tmv.r = r;
+  tmv.sheets = await trailmapSheets(id); tmv.i = i; const sh = tmv.sheets[i]; tmv.rec = sh || null;
+  const img = document.getElementById('tm-img'), empty = document.getElementById('tm-empty'), seas = document.getElementById('tm-season'), pg = document.getElementById('tm-page'), cr = document.getElementById('tm-credit');
   if (tmv.url) { URL.revokeObjectURL(tmv.url); tmv.url = null; }
-  if (!rec || !rec.pages || !rec.pages.length) {
-    img.hidden = true; img.removeAttribute('src'); seas.hidden = true; pg.hidden = true; empty.hidden = false;
-    document.getElementById('tm-empty-name').textContent = r.name; return;
+  if (!sh) {
+    img.hidden = true; img.removeAttribute('src'); seas.hidden = true; cr.hidden = true; pg.hidden = true; empty.hidden = false;
+    document.getElementById('tm-empty-title').textContent = `No trail map stored for ${r.name}.`; document.getElementById('tm-empty-hint').textContent = `Save the resort's map on this phone, then add it under Offline, Official trail maps.`; return;
   }
   empty.hidden = true; img.hidden = false;
-  // The season is always on screen, so an old map is obvious.
-  const ss = seasonStart(rec.season), cur = seasonStart(seasonNow()), old = ss === null || ss < cur;
+  // Season always on screen, so an old map is obvious; the credit line names the map's owner and source.
+  const ss = seasonStart(sh.m.season), cur = seasonStart(seasonNow()), old = ss === null || ss < cur;
   seas.hidden = false; seas.className = old ? 'old' : '';
-  seas.textContent = ss === null ? `Season unknown: check this map against the resort's current map and signs.`
-    : old ? `Season ${rec.season}: older map. This season is ${seasonNow()}; lifts, runs and closed areas may have changed.`
-    : `Season ${rec.season} (current)`;
-  pg.hidden = rec.pages.length < 2; pg.textContent = `Page ${page + 1}/${rec.pages.length}`;
-  tmv.url = URL.createObjectURL(rec.pages[page]);
-  [tmv.iw, tmv.ih] = rec.dims ? rec.dims[page] : [0, 0];
-  img.src = tmv.url;
-  try { await img.decode(); } catch (e) {}
+  seas.textContent = (ss === null ? `Season unknown: check this map against the resort's current map and signs.`
+    : old ? `Season ${sh.m.season}: older map. This season is ${seasonNow()}; lifts, runs and closed areas may have changed.`
+    : `Season ${sh.m.season} (current)`) + (sh.m.note ? ` ${sh.m.note}` : '');
+  cr.hidden = false; cr.textContent = credit(r, sh.m) + (sh.n > 1 ? ` · page ${sh.k + 1} of ${sh.n}` : '');
+  pg.hidden = tmv.sheets.length < 2; pg.textContent = `${i + 1}/${tmv.sheets.length}`;
+  let src;
+  if (sh.pg.blob) { tmv.url = URL.createObjectURL(sh.pg.blob); src = tmv.url; } else src = BASE + sh.pg.url;
+  tmv.iw = sh.pg.w || 0; tmv.ih = sh.pg.h || 0;
+  img.src = src;
+  try { await img.decode(); }
+  catch (e) {
+    if (tmv.rec !== sh) return;
+    img.hidden = true; empty.hidden = false; document.getElementById('tm-empty-title').textContent = `The ${r.name} trail map isn't downloaded yet.`;
+    const a = MANIFEST.areas.find(x => x.resorts.some(y => y.id === r.id));
+    document.getElementById('tm-empty-hint').textContent = `This map is part of the ${a ? a.name : ''} download and isn't stored on this phone yet. Tap Offline and download that area on wifi.`;
+    return;
+  }
+  if (tmv.rec !== sh) return;
   tmv.iw = img.naturalWidth || tmv.iw; tmv.ih = img.naturalHeight || tmv.ih;
   tmFit();
 }
@@ -1126,7 +1161,7 @@ function initTrailmapViewer() {
   addEventListener('resize', () => { if (!document.getElementById('tmview').hidden && tmv.rec) tmFit(); });
   document.getElementById('tm-close').onclick = () => { hide('tmview'); if (tmv.url) { URL.revokeObjectURL(tmv.url); tmv.url = null; } document.getElementById('tm-img').removeAttribute('src'); };
   document.getElementById('tm-resort').onchange = (e) => showTrailmap(e.target.value, 0);
-  document.getElementById('tm-page').onclick = () => { if (tmv.rec) showTrailmap(tmv.r.id, (tmv.page + 1) % tmv.rec.pages.length); };
+  document.getElementById('tm-page').onclick = () => { if (tmv.sheets.length > 1) showTrailmap(tmv.r.id, (tmv.i + 1) % tmv.sheets.length); };
   document.getElementById('tm-add').onclick = () => { hide('tmview'); show('storage'); renderStorage(); renderTrailmaps().then(() => document.getElementById('tm-sec').scrollIntoView()); };
 }
 
@@ -1152,6 +1187,7 @@ function fillResorts() {
 
 async function init() {
   MANIFEST = await (await fetch(BASE + 'data/areas.json')).json();
+  await loadTrailmapList();
   const saved = JSON.parse(LS.getItem('view') || 'null');
   map = new maplibregl.Map({
     container: 'map', style: buildStyle(),

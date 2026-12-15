@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261214201516"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261215010459"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -179,6 +179,8 @@ h3.sub { font-size: 15px; margin: 14px 0 4px; color: #0b2545; }
 #tm-season { background: #e8f5e9; color: #1b5e20; border-bottom: 2px solid #1b7f2a; padding: 6px 12px; font-size: 13px; font-weight: 600; }
 #tm-season.old { background: #fff3e0; color: #7a3d00; border-bottom-color: #e65100; }
 #tm-season[hidden] { display: none; }
+#tm-credit { background: #f4f4f4; color: #333; padding: 4px 12px; font-size: 12px; border-bottom: 1px solid #ddd; }
+#tm-credit[hidden] { display: none; }
 #tm-page { background: #eee; white-space: nowrap; }
 #tm-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; background: #222; padding-bottom: var(--sab); }
 #tm-img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
