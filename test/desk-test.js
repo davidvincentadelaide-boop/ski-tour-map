@@ -83,8 +83,8 @@ async function selfCheck(page) {
     return { name: r.properties.name, coords: r.geometry.coordinates };
   });
   // Start recording with the quick switch (REC spot on the readout line), as on the hill.
-  if (!(await page.evaluate(() => tracking))) await page.click('#ro-rec');
-  const quick = await page.evaluate(() => ({ tracking, awake, rec: document.getElementById('ro-rec').textContent, detailOpen: !document.getElementById('ro-more').hidden }));
+  if (!(await page.evaluate(() => tracking))) await page.click('#btn-rec');
+  const quick = await page.evaluate(() => ({ tracking, awake, rec: document.getElementById('btn-rec').classList.contains('on') ? 'REC on' : 'REC off', detailOpen: !document.getElementById('ro-more').hidden }));
   await page.click('#btn-centre');
   const step = Math.max(1, Math.floor(run.coords.length / 40)); const eles = new Set(); let moved = 0, prev = null;
   for (let i = 0; i < run.coords.length; i += step) {

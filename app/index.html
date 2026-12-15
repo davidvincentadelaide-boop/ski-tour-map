@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215204144">
+<link rel="stylesheet" href="style.css?v=20261215205454">
 </head>
 <body>
 <div id="recbar" hidden aria-hidden="true"></div>
@@ -56,12 +56,13 @@
   <button id="btn-awake" title="Keep screen on" aria-label="Keep screen on"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3"/><circle cx="12" cy="10" r="2.5"/></svg><span class="lab">Awake</span></button>
   <button id="btn-share" title="Emergency: my position and phone numbers" aria-label="Emergency: my position and phone numbers"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="lab">SOS</span></button>
   <button id="btn-storage" title="Offline storage" aria-label="Offline storage"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 20.5h16"/></svg><span class="lab">Offline</span><span id="storage-badge" hidden>!</span></button>
+  <button id="btn-rec" title="Record my track" aria-label="Record my track" aria-pressed="false"><span class="recdot" aria-hidden="true"></span><span class="lab">REC</span></button>
 </div>
 
 <!-- bottom-left: position line, scale and credits in one block -->
 <div id="infobar">
   <div id="readout" role="button" tabindex="0" aria-expanded="false" title="Tap for coordinates and details">
-    <div id="ro-row"><div id="ro-line">GPS: waiting…</div><span id="ro-rec" role="button" tabindex="0" aria-pressed="false" aria-label="Record my track">○ REC</span></div>
+    <div id="ro-line">GPS: waiting…</div>
     <div id="ro-more" hidden>
     <div id="ro-pos">GPS: waiting…</div>
     <div id="ro-alt"></div>
@@ -223,7 +224,7 @@
         <li><b>Lines</b>: <i>Draw a line</i> (tap points on the map, it shows the length) or <i>Import GPX</i> from Files. Lines stay on the phone and work offline.</li>
         <li><b>Awake</b>: keeps the screen on so GPS keeps going. Uses a lot of battery.</li>
         <li><b>Official trail map</b> (in Layers): the resort's own map, full screen, stored with each area's download. Pinch or double tap to zoom; the arrow button steps through pages and extra maps. The strip at the top shows the season (amber if it's an older map) and who the map belongs to. To use a newer map, save it on the phone and tap <b>Replace</b> under <b>Offline</b>, Official trail maps.</li>
-        <li><b>Track</b>: tap <b>○ REC</b> at the end of the position line (the red-outlined pill) to start recording: it fills red and pulses slowly, and a thin red line runs across the top of the screen while it records. Tap again to stop. Starting also turns on <b>Awake</b>, because a locked screen stops GPS and leaves gaps, and, inside a map area with a GPS fix, centres the map on you and follows you (as <b>Me</b> does). The same switch, plus GPX export, is in Lines. Gaps still appear if the screen locks or you switch apps. If the app closes while recording, the track carries on when you reopen it, and tapping OK turns Awake back on.</li>
+        <li><b>Track</b>: tap <b>REC</b>, the bottom button on the right (a red ring), to start recording: the button fills red and pulses slowly, and a thin red line runs across the top of the screen while it records. Tap again to stop. Starting also turns on <b>Awake</b>, because a locked screen stops GPS and leaves gaps, and, inside a map area with a GPS fix, centres the map on you and follows you (as <b>Me</b> does). The same switch, plus GPX export, is in Lines. Gaps still appear if the screen locks or you switch apps. If the app closes while recording, the track carries on when you reopen it, and tapping OK turns Awake back on.</li>
         <li><b>Battery saver</b> and <b>Dark map</b> (in Layers): GPS every 20 s instead of continuously, and a dimmer map.</li>
         <li><b>SOS</b>: your coordinates in large print, 119 and 110 call buttons, the nearest resort's patrol number where the official map gives one, and <i>Text</i> or <i>Copy my position</i>.</li>
         <li><b>Offline</b>: what's stored, how much space it uses, and download or check areas.</li>
@@ -276,12 +277,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261215204144"></script>
+<script src="app.js?v=20261215205454"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261215204144';
+  var V = '20261215205454';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215204144';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215205454';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -906,10 +906,10 @@ function setTracking(on) {
 }
 // The REC spot at the end of the readout line: always there, so recording is one tap. Dim when off, red when on.
 function renderRec() {
-  const r = document.getElementById('ro-rec'); if (!r) return;
-  r.textContent = tracking ? '● REC' : '○ REC'; r.classList.toggle('on', tracking);
+  const r = document.getElementById('btn-rec'); if (!r) return;
+  r.classList.toggle('on', tracking); r.setAttribute('aria-pressed', String(tracking));
+  r.title = tracking ? 'Recording your track: tap to stop' : 'Record my track';
   const bar = document.getElementById('recbar'); if (bar) bar.hidden = !tracking;
-  r.setAttribute('aria-pressed', String(tracking)); r.title = tracking ? 'Recording your track: tap to stop' : 'Tap to record your track';
 }
 // A tap from the user (REC spot or the Lines switch). Starting also keeps the screen on, since a locked screen stops GPS
 // and leaves gaps; stopping turns it off again only if it was switched on this way.
@@ -1351,8 +1351,7 @@ async function init() {
   document.getElementById('btn-dark').onclick = () => { darkMap = !darkMap; applyMode(); };
   document.getElementById('btn-saver').onclick = () => { batterySaver = !batterySaver; applyMode(); if (gpsStarted) startGps(); };
   document.getElementById('tr-toggle').onclick = () => userSetTracking(!tracking);
-  document.getElementById('ro-rec').onclick = (e) => { e.stopPropagation(); userSetTracking(!tracking); };
-  document.getElementById('ro-rec').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); userSetTracking(!tracking); } };
+  document.getElementById('btn-rec').onclick = () => userSetTracking(!tracking);
   renderRec();
   document.getElementById('tr-export').onclick = exportTrack;
   document.getElementById('tr-clear').onclick = clearTrack;
