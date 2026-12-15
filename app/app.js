@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215205454';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215210417';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -983,10 +983,28 @@ async function clearTrack() {
 
 /* ------------------------------------------------------------ emergency */
 // Patrol numbers only where the resort's own trail map prints one (files in the user's "Japan 2027 / 05 Ski maps" folder).
+// Emergency lines per resort, checked 16 Dec 2026 against the sources named. Patrol where a resort publishes one,
+// otherwise the resort's own emergency line or office. Office lines may not answer outside lift hours.
+const HV = 'Hakuba Valley Safety Tips 2024';
 const RESCUE = {
-  'happo-one': { tel: '0261-72-3704', label: 'Ski patrol (Rescue Happo)', src: 'Official trail map 2025-26' },
-  'suginohara': { tel: '0255-86-6211', label: 'Ski resort office, printed as the emergency contact', src: 'Official trail map 2025-26' },
+  'happo-one':     { lines: [['0261-72-3704', 'Ski patrol']], src: 'Hakuba Valley trail map 2025-26' },
+  'hakuba47':      { lines: [['0261-75-3533', 'Resort emergency line']], src: `Goryu safety page; ${HV}` },
+  'goryu':         { lines: [['0261-75-2101', 'Resort emergency line (Alps-daira, Toomi)'], ['0261-75-2636', 'Resort emergency line (Iimori)']], src: `Goryu safety page; ${HV}` },
+  'iwatake':       { lines: [['0261-72-2080', 'Resort emergency line']], src: HV },
+  'tsugaike':      { lines: [['0261-83-2427', 'Resort emergency line']], src: HV },
+  'norikura':      { lines: [['0261-82-3923', 'Resort emergency line']], src: HV },
+  'cortina':       { lines: [['0261-82-2650', 'Resort emergency line']], src: HV },
+  'lotte-arai':    { lines: [['0255-75-1165', 'Patrol team'], ['0255-75-1170', 'Resort office']], src: 'Lotte Arai safety rules page (undated)' },
+  'suginohara':    { lines: [['0255-86-6211', 'Resort office, not patrol']], src: 'Prince Hotels resort site' },
+  'akakura-kanko': { lines: [['0255-87-2503', 'Resort office']], src: 'Resort site 2026-27' },
+  'ikenotaira':    { lines: [['0255-86-2370', 'Ski area office']], src: 'Resort site 2026-27' },
+  'seki-onsen':    { lines: [['0255-82-2316', 'Resort office']], src: 'Resort site 2026-27' },
+  'madarao':       { lines: [['0269-64-3214', 'Information centre']], src: 'Madarao, March 2026' },
+  'tangram':       { lines: [['026-258-3511', 'Hotel and operator office']], src: 'Tokyu release, Dec 2023' },
+  'akakura-onsen': { lines: [['0255-87-2125', 'Resort office']], src: 'Niigata tourism listing', unconfirmed: 'not confirmed: the resort site was offline' },
 };
+// Dial with the country code so it works on a roaming Australian SIM; show the domestic form.
+const telIntl = (t) => '+81' + t.replace(/-/g, '').replace(/^0/, '');
 function allResorts() { return MANIFEST.areas.flatMap(a => a.resorts); }
 function nearestResort() {
   const ref = me ? [me.lat, me.lon] : [map.getCenter().lat, map.getCenter().lng];
@@ -996,8 +1014,15 @@ function nearestResort() {
 }
 function patrolHtml(r) {
   const x = RESCUE[r.id];
-  return x ? `<a class="btnlink tel" href="tel:${x.tel.replace(/-/g, '')}">📞 ${x.tel}</a> <span class="small">${x.label}. Source: ${x.src}.</span>`
-           : `<span class="small bad">No patrol number on file: not printed on the official map we have. Call 110 or 119, or ask at a lift station.</span>`;
+  if (!x) return `<span class="small bad">No number on file. Call 119, or tell any lift staff.</span>`;
+  return x.lines.map(([t, label]) => `<a class="btnlink tel" href="tel:${telIntl(t)}">📞 ${t}</a> <span class="small">${label}</span>`).join('<br>')
+    + `<br><span class="small">Source: ${x.src}${x.unconfirmed ? ` (<span class="bad">${x.unconfirmed}</span>)` : ''}.</span>`;
+}
+// The resort the user is in (by its outline), else the start resort.
+function sosResort() {
+  const id = me ? resortAt(me.lon, me.lat) : null;
+  const r = id && allResorts().find(x => x.id === id);
+  return r ? { r, why: "You're in" } : { r: homeResort(), why: 'Start resort' };
 }
 
 /* ------------------------------------------------------------ share position */
@@ -1007,9 +1032,10 @@ function dms(v, pos, neg) {
 }
 function openShare() {
   const box = document.getElementById('sh-body'), sms = document.getElementById('sh-sms');
-  const nr = nearestResort();
-  document.getElementById('sh-patrol').innerHTML = nr ? `<b>Nearest resort: ${nr.r.name}</b>${me ? ` (${nr.km.toFixed(1)} km)` : ''}<br>${patrolHtml(nr.r)}` : '';
-  document.getElementById('sh-all').innerHTML = allResorts().map(r => `<li>${r.name}: ${RESCUE[r.id] ? `<a href="tel:${RESCUE[r.id].tel.replace(/-/g, '')}">${RESCUE[r.id].tel}</a> (${RESCUE[r.id].label})` : '<span class="bad">missing</span>'}</li>`).join('');
+  const sr = sosResort();
+  document.getElementById('sh-patrol').innerHTML = sr.r ? `<b>${sr.why}: ${sr.r.name}</b><br>${patrolHtml(sr.r)}` : '';
+  document.getElementById('sh-all').innerHTML = allResorts().map(r => { const x = RESCUE[r.id];
+    return `<li>${r.name}: ${x ? x.lines.map(([t, label]) => `<a href="tel:${telIntl(t)}">${t}</a> (${label})`).join(', ') + ` <i>${x.src}${x.unconfirmed ? ', ' + x.unconfirmed : ''}</i>` : '<span class="bad">missing</span>'}</li>`; }).join('');
   if (!me) { box.innerHTML = '<p class="big">No GPS fix yet.</p><p class="hint">Tap <b>Me</b> and wait for the blue dot, ideally with a clear view of the sky. You can still call below.</p>'; sms.hidden = true; document.getElementById('sh-copy').hidden = true; show('share'); return; }
   const age = Math.round((Date.now() - lastFixAt) / 1000);
   const dec = `${me.lat.toFixed(5)}, ${me.lon.toFixed(5)}`;

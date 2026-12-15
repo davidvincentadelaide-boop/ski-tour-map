@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215205454">
+<link rel="stylesheet" href="style.css?v=20261215210417">
 </head>
 <body>
 <div id="recbar" hidden aria-hidden="true"></div>
@@ -151,7 +151,8 @@
     <div class="row"><a id="sh-sms" class="btnlink primary" href="#">Text my position</a><button id="sh-copy">Copy my position</button></div>
     <div class="row sos"><a class="btnlink tel" href="tel:119">📞 119 Fire, ambulance, rescue</a><a class="btnlink tel" href="tel:110">📞 110 Police</a></div>
     <p id="sh-patrol" class="patrol"></p>
-    <details><summary class="small">Patrol numbers for all resorts</summary><ul id="sh-all" class="small"></ul></details>
+    <details><summary class="small">Emergency numbers for all resorts</summary><ul id="sh-all" class="small"></ul></details>
+    <p class="small"><b>Office lines may not answer outside lift hours. For injury call 119, or tell any lift staff.</b></p>
     <p class="hint">Calls work without data. A text can get out on one bar of signal when data can't. Say where you are using the coordinates above.</p>
   </div>
 </div>
@@ -226,7 +227,7 @@
         <li><b>Official trail map</b> (in Layers): the resort's own map, full screen, stored with each area's download. Pinch or double tap to zoom; the arrow button steps through pages and extra maps. The strip at the top shows the season (amber if it's an older map) and who the map belongs to. To use a newer map, save it on the phone and tap <b>Replace</b> under <b>Offline</b>, Official trail maps.</li>
         <li><b>Track</b>: tap <b>REC</b>, the bottom button on the right (a red ring), to start recording: the button fills red and pulses slowly, and a thin red line runs across the top of the screen while it records. Tap again to stop. Starting also turns on <b>Awake</b>, because a locked screen stops GPS and leaves gaps, and, inside a map area with a GPS fix, centres the map on you and follows you (as <b>Me</b> does). The same switch, plus GPX export, is in Lines. Gaps still appear if the screen locks or you switch apps. If the app closes while recording, the track carries on when you reopen it, and tapping OK turns Awake back on.</li>
         <li><b>Battery saver</b> and <b>Dark map</b> (in Layers): GPS every 20 s instead of continuously, and a dimmer map.</li>
-        <li><b>SOS</b>: your coordinates in large print, 119 and 110 call buttons, the nearest resort's patrol number where the official map gives one, and <i>Text</i> or <i>Copy my position</i>.</li>
+        <li><b>SOS</b>: your coordinates in large print, 119 and 110 call buttons, the emergency number for the resort you're in (or your start resort: the patrol where the resort publishes one, otherwise its emergency line or office, with the source), and <i>Text</i> or <i>Copy my position</i>.</li>
         <li><b>Offline</b>: what's stored, how much space it uses, and download or check areas.</li>
         <li>Tap a guide point or gate to read its note. Tap the position panel at the bottom left for more detail.</li>
       </ul>
@@ -241,7 +242,7 @@
       <details class="mapnotes"><summary><b>What the official trail maps mark that this map doesn't</b></summary>
       <p class="small">From the resorts' own trail maps (artwork, not to scale). Closed zones, gates and boundaries on those maps are not drawn here. Follow the signs, ropes and gates on the mountain. The season in brackets is the map these notes came from; the map built into the app (Layers, Official trail map) may be newer.</p>
       <ul>
-        <li><b>Happo One</b> (2025-26): backcountry gates, area boundary, closures. Patrol 0261-72-3704.</li>
+        <li><b>Happo One</b> (2025-26): backcountry gates, area boundary, closures. Ski patrol 0261-72-3704 (also on the SOS screen).</li>
         <li><b>Tsugaike</b> (2024-25): prohibited areas, the TSUGAPOW powder area and its gate, a kids' tree run area. The resort charges for any rescue or search in no-skiing zones.</li>
         <li><b>Norikura and Cortina</b> (2024-25, Cortina 2023-24): several backcountry gates, a self-responsibility area, prohibited areas, tree areas and the boundary between the two resorts.</li>
         <li><b>Hakuba 47 and Goryu</b>, <b>Madarao</b>: not summarised here; open the built-in trail map or the paper map.</li>
@@ -277,12 +278,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261215205454"></script>
+<script src="app.js?v=20261215210417"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261215205454';
+  var V = '20261215210417';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;
