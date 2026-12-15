@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215194946';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215202144';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -12,6 +12,7 @@ let MANIFEST = null;
 let map;
 // Terrain is the default base map. A choice the user made keeps: anything they tapped (marked 'modeUser'), and any
 // saved Satellite or Terrain (only a tap could set those). A saved 'blend' with no mark is just the old default.
+LS.removeItem('view');   // the last map view is no longer restored at launch (the app opens over Japan)
 let mode = (() => { const m = LS.getItem('mode'); return m && (LS.getItem('modeUser') || m !== 'blend') ? m : 'terrain'; })();
 if (!LS.getItem('contourStyle2')) { LS.removeItem('opacity'); LS.setItem('contourStyle2', '1'); } // new contour style: reset old 50% default
 let contourOpacity = +(LS.getItem('opacity') ?? 85);
@@ -1300,7 +1301,6 @@ async function init() {
   document.getElementById('scalehost').appendChild(scale._container);
   map.on('rotate', showBearing);
   map.on('rotatestart', (e) => { if (e.originalEvent && headingUp) setHeadingUp(false); });
-  map.on('moveend', () => LS.setItem('view', JSON.stringify({ c: map.getCenter().toArray(), z: map.getZoom() })));
   map.on('dragstart', () => { follow = false; document.getElementById('btn-centre').classList.remove('on'); });
   map.on('error', () => {}); // missing tiles offline are expected outside stored areas
   map.on('click', (e) => {
@@ -1354,7 +1354,10 @@ async function init() {
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 
-  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); if (!gpsStarted) startGps(); enableCompass(); startFlyIn(); };
+  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); if (!gpsStarted) startGps(); enableCompass(); startFlyIn();
+    // A track still recording from last time: keep the screen on again, as starting REC does (iOS drops the wake lock on close).
+    if (tracking && !awake) setAwake(true).then(() => { awakeForTrack = awake; });
+  };
   // Tap or drag on the map during the fly-in skips it.
   ['pointerdown', 'wheel'].forEach(t => map.getCanvasContainer().addEventListener(t, skipFlyIn, { capture: true, passive: true }));
   setTimeout(() => prefetchOverview(), 4000);
