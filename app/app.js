@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215202144';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215204144';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -478,9 +478,18 @@ function resortAt(lon, lat) {
   const ids = [...new Set(skiOutlines.filter(f => inRing([lon, lat], f.geometry.coordinates[0])).map(f => OUTLINE_RESORT[f.properties.name]))];
   return ids.length === 1 ? ids[0] : null;
 }
-// Top dropdown shows where the opening landed: the start resort after the flight, or the resort the user is in.
+// Top dropdown names the resort under the centre of the map, updated when a move ends (never per frame, and not during
+// the opening flight). A resort just picked or flown to stays named until the user moves the map themselves, because a
+// resort's stored centre can sit just outside its OSM outline (Iwatake, Goryu).
+let menuHold = null;
+function nameMapCentre() {
+  if (flyIn) return;
+  if (menuHold) { showLandedResort(menuHold); return; }
+  if (!skiOutlines.length) return;           // outlines not loaded yet: leave the name as it is
+  const c = map.getCenter(); showLandedResort(resortAt(c.lng, c.lat));
+}
 // The outlines may still be loading at launch: name the resort once they are in, without holding the map.
-function nameWhereIAm() { const p = me; Promise.race([osmReady, new Promise(r => setTimeout(r, 20000))]).then(() => { if (p) showLandedResort(resortAt(p.lon, p.lat)); window.__named = true; }); }
+function nameWhereIAm() { const p = me; Promise.race([osmReady, new Promise(r => setTimeout(r, 20000))]).then(() => { if (p && !menuHold) showLandedResort(resortAt(p.lon, p.lat)); window.__named = true; }); }
 function showLandedResort(id) { const sel = document.getElementById('resort'); sel.value = id && sel.querySelector(`option[value="${id}"]`) ? id : ''; }
 
 /* ------------------------------------------------------------ Powder-guide notes */
@@ -917,13 +926,13 @@ async function startFlyIn() {
   // Never waits for GPS: with no fix yet (or outside every area) the flight plays.
   if (await onMountain()) { window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); nameWhereIAm(); return; }
   window.__launch = 'fly';
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { map.jumpTo(target); showLandedResort(r.id); return; }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { map.jumpTo(target); menuHold = r.id; showLandedResort(r.id); return; }
   flyIn = { target, id: r.id }; window.__flying = true;
   await prefetchOverview(1500);          // online: get the low-zoom tiles first so the flight isn't grey
   if (!flyIn) return;                    // skipped while waiting
   if (await onMountain()) { endFlyIn(); window.__launch = 'me'; map.jumpTo({ center: [me.lon, me.lat], zoom: 15 }); centreOnMe(); nameWhereIAm(); return; }   // a fix came in before take-off
   map.flyTo({ ...target, duration: 4500, curve: 1.3, essential: true });
-  map.once('moveend', () => { if (flyIn) showLandedResort(flyIn.id); endFlyIn(); });
+  map.once('moveend', () => { if (flyIn) { menuHold = flyIn.id; showLandedResort(flyIn.id); } endFlyIn(); });
 }
 async function onMountain() {
   if (!me) return false;
@@ -933,10 +942,11 @@ async function onMountain() {
 function endFlyIn() { flyIn = null; window.__flying = false; }
 function skipFlyIn() {
   // Any touch on the map, or a button that moves the map, ends the flight: jump straight to the resort.
-  if (!flyIn) return false; const t = flyIn.target, id = flyIn.id; endFlyIn(); map.stop(); map.jumpTo(t); showLandedResort(id); return true;
+  if (!flyIn) return false; const t = flyIn.target, id = flyIn.id; endFlyIn(); map.stop(); map.jumpTo(t); menuHold = id; showLandedResort(id); return true;
 }
 function centreOnMe() {
-  if (skipFlyIn() && me) nameWhereIAm();   // Me during the opening flight: name where he really is
+  const skipped = skipFlyIn(); menuHold = null;   // Me goes to the user, so the menu follows the map (centred on them)
+  if (skipped && me) nameWhereIAm();
   follow = true; document.getElementById('btn-centre').classList.add('on');
   if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
 }
@@ -1283,7 +1293,7 @@ function fillResorts() {
   }
   sel.onchange = () => {
     const r = Object.values(regions).flat().find(x => x.id === sel.value); if (!r) return;
-    endFlyIn(); map.flyTo({ center: [r.center[1], r.center[0]], zoom: 14 }); follow = false; document.getElementById('btn-centre').classList.remove('on');
+    endFlyIn(); menuHold = r.id; map.flyTo({ center: [r.center[1], r.center[0]], zoom: 14 }); follow = false; document.getElementById('btn-centre').classList.remove('on');
   };
 }
 
@@ -1301,6 +1311,8 @@ async function init() {
   document.getElementById('scalehost').appendChild(scale._container);
   map.on('rotate', showBearing);
   map.on('rotatestart', (e) => { if (e.originalEvent && headingUp) setHeadingUp(false); });
+  map.on('movestart', (e) => { if (e.originalEvent) menuHold = null; });   // the user's own pan, zoom or rotate
+  map.on('moveend', nameMapCentre);
   map.on('dragstart', () => { follow = false; document.getElementById('btn-centre').classList.remove('on'); });
   map.on('error', () => {}); // missing tiles offline are expected outside stored areas
   map.on('click', (e) => {
