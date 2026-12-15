@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215212229';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215224934';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -83,7 +83,7 @@ function buildStyle() {
     version: 8,
     glyphs: BASE + 'fonts/{fontstack}/{range}.pbf',
     sources: {
-      photo: { type: 'raster', tiles: [GSI + '/seamlessphoto/{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: 2, maxzoom: 18 },
+      photo: { type: 'raster', tiles: ['gsiphoto://{z}/{x}/{y}'], tileSize: 256, minzoom: 2, maxzoom: 18 },
       hillshade: { type: 'raster', tiles: [GSI + '/hillshademap/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 2, maxzoom: 16 },
       relief: { type: 'raster', tiles: [GSI + '/relief/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 5, maxzoom: 15 },
       slope: { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 13, maxzoom: 15 },
@@ -780,6 +780,24 @@ async function slopeTile(z, x, y) {
 maplibregl.addProtocol('slope', async (params) => {
   const m = params.url.match(/^slope:\/\/(\d+)\/(\d+)\/(\d+)/);
   return { data: await slopeTile(+m[1], +m[2], +m[3]) };
+});
+
+// Aerial photo tiles from GSI (served from storage by the service worker when offline). In the touring ring only z17
+// is stored, so a z18 tile that can't be had is drawn from its stored z17 parent, enlarged, instead of a blank square.
+const photoUrl = (z, x, y) => `${GSI}/seamlessphoto/${z}/${x}/${y}.jpg`;
+maplibregl.addProtocol('gsiphoto', async (params, ac) => {
+  const [z, x, y] = params.url.match(/^gsiphoto:\/\/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number);
+  const r = await fetch(photoUrl(z, x, y), { signal: ac.signal }).catch(e => { if (ac.signal.aborted) throw e; return null; });
+  if (r && r.ok) return { data: await r.arrayBuffer() };
+  if (z !== 18) throw new Error(`photo tile ${z}/${x}/${y}: ${r ? r.status : 'no network'}`);
+  const p = await fetch(photoUrl(17, x >> 1, y >> 1), { signal: ac.signal });
+  if (!p.ok) throw new Error(`photo tile 17/${x >> 1}/${y >> 1}: ${p.status}`);
+  const bmp = await createImageBitmap(await p.blob());
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, (x & 1) * 128, (y & 1) * 128, 128, 128, 0, 0, 256, 256); bmp.close?.();
+  const out = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.9));
+  return { data: await out.arrayBuffer() };
 });
 
 async function lookupDem(lon, lat) {

@@ -1,10 +1,11 @@
 {
-  "_help": "One entry per resort. Resorts with the same 'area' are merged into one download area (their outlines are unioned). Outline = convex hull of the GSI lift lines found inside 'lift_bbox' [south, west, north, east] plus 'extra_points', unioned with 'exit_roads' lines, then buffered by buffer_m (default 1000 m). Coordinates are [lat, lon]. Extra points and exit roads were placed from GSI map labels (named in each note) and are approximate: check them on the map and edit as needed, then rerun build/build.py.",
+  "_help": "One entry per resort. Resorts with the same 'area' are merged into one download area (their outlines are unioned). Outline = convex hull of the GSI lift lines found inside 'lift_bbox' [south, west, north, east] plus 'extra_points', unioned with 'exit_roads' lines, then buffered by buffer_m (default 1000 m): the core. The download area adds a touring ring RING_M (build.py, 2000 m) further out, drawn around the core plus 'touring_points' (summits reached on skins, checked against the GSI DEM); aerial photo stops at z17 in that ring. Coordinates are [lat, lon]. Extra points and exit roads were placed from GSI map labels (named in each note) and are approximate: check them on the map and edit as needed, then rerun build/build.py.",
   "resorts": [
     {"id": "cortina", "name": "Hakuba Cortina", "region": "Hakuba", "area": "hakuba-north", "area_name": "Tsugaike, Norikura & Cortina",
      "center": [36.7797, 137.8783], "lift_bbox": [36.768, 137.860, 36.795, 137.900]},
     {"id": "norikura", "name": "Hakuba Norikura", "region": "Hakuba", "area": "hakuba-north", "area_name": "Tsugaike, Norikura & Cortina",
-     "center": [36.7691, 137.8743], "lift_bbox": [36.758, 137.862, 36.778, 137.890]},
+     "center": [36.7691, 137.8743], "lift_bbox": [36.758, 137.862, 36.778, 137.890],
+     "touring_points": [[36.7883, 137.7992, "Hakuba Norikura-dake 2469 m (GSI DEM peak 2468 m)"]]},
     {"id": "tsugaike", "name": "Tsugaike", "region": "Hakuba", "area": "hakuba-north", "area_name": "Tsugaike, Norikura & Cortina",
      "center": [36.7603, 137.8426], "lift_bbox": [36.745, 137.810, 36.776, 137.876],
      "extra_points": [[36.7698, 137.8089, "Tsugaike Shizenen (GSI label)"], [36.7729, 137.8351, "Hiyodorimine (GSI label)"]]},
@@ -12,6 +13,7 @@
     {"id": "happo-one", "name": "Happo One", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Iwatake, Hakuba 47 & Goryu",
      "center": [36.7019, 137.8187], "lift_bbox": [36.693, 137.795, 36.714, 137.850],
      "extra_points": [[36.697341, 137.806002, "worked example drop-in, below Grat Quad"]],
+     "touring_points": [[36.7433, 137.7550, "Karamatsu-dake 2696 m (GSI DEM peak 2690 m)"]],
      "exit_roads": [
        {"name": "Hira River road", "note": "along the Hira River: GSI labels 'Hira River' 36.6862,137.8281 and 'Hirakawa bridge' 36.6789,137.8542", "line": [[36.6900, 137.8000], [36.6862, 137.8281], [36.6789, 137.8542]]},
        {"name": "Matsukawa / Futamata road", "note": "GSI labels 'Futamata' 36.7216,137.8257 and 'Hakuba Ohashi' 36.7079,137.8465", "line": [[36.7216, 137.8257], [36.7079, 137.8465]]}
@@ -22,7 +24,8 @@
      "center": [36.6749, 137.8200], "lift_bbox": [36.668, 137.805, 36.688, 137.845]},
     {"id": "goryu", "name": "Goryu", "region": "Hakuba", "area": "hakuba-central", "area_name": "Happo One, Iwatake, Hakuba 47 & Goryu",
      "center": [36.6657, 137.8249], "lift_bbox": [36.655, 137.800, 36.672, 137.850],
-     "extra_points": [[36.6598, 137.8105, "Jizo no Atama (GSI label)"], [36.6520, 137.7981, "Kotomi-yama (GSI label)"]]},
+     "extra_points": [[36.6598, 137.8105, "Jizo no Atama (GSI label)"], [36.6520, 137.7981, "Kotomi-yama (GSI label)"]],
+     "touring_points": [[36.6584, 137.7527, "Goryu-dake 2814 m (GSI DEM peak 2811 m)"]]},
 
     {"id": "madarao", "name": "Madarao", "region": "Myoko", "area": "madarao-tangram", "area_name": "Madarao & Tangram",
      "center": [36.8485, 138.2797], "lift_bbox": [36.836, 138.272, 36.862, 138.310],
@@ -35,7 +38,8 @@
      "exit_roads": [{"name": "Tsubame Onsen road", "note": "GSI labels 'Tsubame Onsen' 36.9018,138.1447 and 'Seki Onsen' 36.9047,138.1621", "line": [[36.9018, 138.1447], [36.9047, 138.1621]]}]},
     {"id": "akakura-kanko", "name": "Akakura Kanko", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
      "center": [36.8898, 138.1572], "lift_bbox": [36.880, 138.135, 36.899, 138.172],
-     "extra_points": [[36.8924, 138.1302, "Maeyama (GSI label)"], [36.8836, 138.1195, "Akakura-yama (GSI label)"]]},
+     "extra_points": [[36.8924, 138.1302, "Maeyama (GSI label)"], [36.8836, 138.1195, "Akakura-yama (GSI label)"]],
+     "touring_points": [[36.8913, 138.1134, "Myoko-san 2454 m (GSI DEM peak 2450 m)"]]},
     {"id": "akakura-onsen", "name": "Akakura Onsen", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",
      "center": [36.8985, 138.1700], "lift_bbox": [36.894, 138.160, 36.906, 138.186]},
     {"id": "ikenotaira", "name": "Ikenotaira", "region": "Myoko", "area": "myoko-kogen", "area_name": "Myoko Kogen: Akakura Onsen, Akakura Kanko, Ikenotaira, Suginohara, Seki Onsen",

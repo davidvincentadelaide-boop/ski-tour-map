@@ -1,7 +1,7 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261215212229';
+const VERSION = 'shell-20261215224934';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261215212229';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261215224934';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',

@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215212229">
+<link rel="stylesheet" href="style.css?v=20261215224934">
 </head>
 <body>
 <div id="recbar" hidden aria-hidden="true"></div>
@@ -212,6 +212,7 @@
       <ol>
         <li>Add the app to your Home Screen (Share, then Add to Home Screen) and always open it from there.</li>
         <li>On wifi, tap <b>Offline</b>, tick each area you need and tap <b>Download selected</b>. Keep the app open with the screen on until every area says <b>Fully stored ✓</b>. It can take a while.</li>
+        <li>Each area reaches about 3 km past the outermost lifts: a 1 km core plus a 2 km touring ring that also takes in Norikura-dake, Karamatsu-dake, Goryu-dake and Mt Myoko. In the ring the satellite photo stops one zoom level earlier (slightly softer close up); contours, slope and terrain are full detail everywhere. The areas were enlarged on 16 Dec 2026, so a download made before then shows as incomplete: tap <b>Download / resume</b>. No outline covers every line: check yours is inside the dashed outline.</li>
         <li>Tap <b>Offline</b>, <b>Self-check</b>: it reads every stored file and lists anything missing. Then turn on airplane mode, close the app fully, reopen it and look at each area.</li>
         <li>Each time you're on wifi during the trip, open the app once to pick up updates, then tap <b>Offline</b>, <b>Check all</b>. A red warning box at the top, "⚠ Offline map incomplete", means something is missing: tap <b>Download / resume</b>.</li>
         <li>Keep a few GB free on the phone. If it runs short of space, iOS may clear stored maps.</li>
@@ -278,12 +279,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261215212229"></script>
+<script src="app.js?v=20261215224934"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261215212229';
+  var V = '20261215224934';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

@@ -13,6 +13,10 @@ const AREA = process.argv[2] || 'hakuba-central';
 const OUT = process.argv[3] || path.join(__dirname, 'out');
 const PORT = 8765;
 const EX = { lat: 36.697341, lon: 137.806002 }; // worked example drop-in, below Happo One Grat Quad
+// A point in each area's 2 km touring ring (photo stops at z17 there): checked for contours and a non-blank photo.
+const RING = { 'hakuba-central': { lat: 36.7400, lon: 137.7600, name: 'below Karamatsu-dake' },
+               'hakuba-north': { lat: 36.7860, lon: 137.8020, name: 'below Hakuba Norikura-dake' },
+               'myoko-kogen': { lat: 36.8890, lon: 138.1180, name: 'below Mt Myoko' } }[AREA];
 fs.mkdirSync(OUT, { recursive: true });
 
 let server;
@@ -103,6 +107,27 @@ function serve() {
       results[`${mode}@z${z}`] = { ...r, failedTiles: failed.length };
       await page.screenshot({ path: path.join(OUT, `${mode}-z${z}.png`) });
     }
+  }
+  // ---- touring ring: contours to the closest zoom on Terrain; then, after a fresh reload (nothing in memory),
+  //      the photo jumped to straight past z17, where only the enlarged z17 photo is stored
+  if (RING) {
+    const look = async (mode, z, tag) => {
+      failed.length = 0;
+      await page.evaluate((m) => document.querySelector(`#layerseg [data-layer=${m}]`).click(), mode);
+      await page.evaluate(({ lon, lat, z }) => window.__map.jumpTo({ center: [lon, lat], zoom: z }), { ...RING, z });
+      await page.waitForFunction(() => window.__map.loaded() && window.__map.areTilesLoaded(), null, { timeout: 30000 }).catch(() => {});
+      await sleep(1500);
+      const c = await page.evaluate(() => window.__map.queryRenderedFeatures({ layers: ['contour-minor', 'contour-index'] }).length);
+      const shot = `ring-${tag}${mode}-z${z}.png`; await page.screenshot({ path: path.join(OUT, shot) });
+      results[`ring ${RING.name} ${tag}${mode}@z${z}`] = { contourFeatures: c, failedTiles: failed.length, screenshot: shot };
+    };
+    for (const z of [15, 18, 20]) await look('terrain', z, '');
+    await page.reload();
+    await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
+    if (await page.isVisible('#intro-ok')) await page.click('#intro-ok');
+    await sleep(1500);
+    await look('satellite', 18.5, 'cold-');
+    await look('satellite', 20, 'cold-');
   }
   // ---- GPS movement while offline
   const before = await page.textContent('#ro-pos');

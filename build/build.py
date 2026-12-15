@@ -42,6 +42,10 @@ LAYERS = {
     "dem5a":     (GSI + "/dem5a_png/{z}/{x}/{y}.png", 15, 15),   # for the altitude readout
     "dem":       (GSI + "/dem_png/{z}/{x}/{y}.png", 14, 14),     # DEM10B fallback for the readout
 }
+# Touring ring: each area reaches RING_M beyond the lift-served core (and around the resort's touring_points),
+# with every layer at full detail except photo, which stops at RING_MAXZ outside the core to save storage.
+RING_M = 2000
+RING_MAXZ = {"photo": 17}   # the app draws a missing z18 ring tile from its z17 parent (gsiphoto:// in app.js)
 CONTOUR_MINZ, CONTOUR_MAXZ = 12, 15
 DEM_Z = 15
 INTERVAL, INDEX = 10, 50
@@ -147,14 +151,17 @@ def local_proj(lat, lon):
     return fwd.transform, inv.transform
 
 
-def resort_polygon(r):
+def resort_polygon(r, ring=False):
+    """Core: lifts + centre + extra_points + exit roads, buffered buffer_m. Ring (ring=True): the same plus the
+    resort's touring_points (summits reached on skins), buffered RING_M further."""
     lat, lon = r["center"]
     fwd, inv = local_proj(lat, lon)
     lifts = lifts_in_bbox(r["lift_bbox"])
     pts = [p for l in lifts for p in l] + [(lon, lat)] + [(p[1], p[0]) for p in r.get("extra_points", [])]
+    if ring: pts += [(p[1], p[0]) for p in r.get("touring_points", [])]
     hull = transform(fwd, MultiPoint(pts).convex_hull)
     roads = [transform(fwd, LineString([(p[1], p[0]) for p in rd["line"]])) for rd in r.get("exit_roads", [])]
-    poly = unary_union([hull] + roads).buffer(r.get("buffer_m", 1000), quad_segs=8)
+    poly = unary_union([hull] + roads).buffer(r.get("buffer_m", 1000) + (RING_M if ring else 0), quad_segs=8)
     return transform(inv, poly), len(lifts)
 
 
@@ -306,17 +313,18 @@ def main():
         prev = {a["id"]: a for a in json.load(open(mpath))["areas"]}
 
     # 1. area outlines
-    outlines = {}
+    outlines, cores = {}, {}
     resort_info = {}
     for aid, rs in areas.items():
-        polys = []
+        polys, cpolys = [], []
         for r in rs:
-            p, nl = resort_polygon(r)
-            polys.append(p)
+            p, nl = resort_polygon(r, ring=True)
+            polys.append(p); cpolys.append(resort_polygon(r)[0])
             resort_info[r["id"]] = {"id": r["id"], "name": r["name"], "region": r["region"],
                                     "center": r["center"], "lifts_found": nl}
             print(f"  {r['name']}: {nl} lift segments from GSI", flush=True)
         outlines[aid] = unary_union(polys).simplify(0.0002)
+        cores[aid] = unary_union(cpolys).simplify(0.0002)
 
     # 2. contours per region (one DEM mosaic per region avoids seams between areas)
     done = {}
@@ -348,9 +356,10 @@ def main():
              "resorts": [resort_info[r["id"]] for r in rs],
              "bbox": [round(v, 5) for v in poly.bounds],
              "outline": json.loads(json.dumps(mapping(poly))),
+             "core": json.loads(json.dumps(mapping(cores[aid]))),
              "layers": {}, "counts": {}, "bytes_est": {}}
         for name, (url, z0, z1) in LAYERS.items():
-            tiles_by_z = {z: tiles_for_polygon(poly, z) for z in range(z0, z1 + 1)}
+            tiles_by_z = {z: tiles_for_polygon(cores[aid] if z > RING_MAXZ.get(name, 99) else poly, z) for z in range(z0, z1 + 1)}
             a["layers"][name] = {"url": url, "runs": [r_ for z, t in tiles_by_z.items() for r_ in runs(t, z)]}
             a["counts"][name] = sum(len(t) for t in tiles_by_z.values())
             if not args.no_sizes and (not only or aid in only):
@@ -402,7 +411,7 @@ def main():
     open(swp, "w").write(sw)
 
     # 4. report
-    lines = ["| Area | Resorts | Files | Est. MB | Photo z10-18 | Hillshade z10-16 | Relief z10-15 | Contours z12-15 | DEM | OSM lifts & runs |",
+    lines = ["| Area | Resorts | Files | Est. MB | Photo z10-18 (z17 in ring) | Hillshade z10-16 | Relief z10-15 | Contours z12-15 | DEM | OSM lifts & runs |",
              "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     T = B = 0
     for a in out_areas:

@@ -274,7 +274,12 @@ To add a resort, add one entry to `resorts.json`:
 
 `lift_bbox` is `[south, west, north, east]`. The build picks up GSI's lift lines inside it, adds
 any `extra_points` (summits, drop-ins) and `exit_roads` (polylines), and buffers the result by
-1 km (`buffer_m`). Give the same `area` as an existing entry to merge adjoining resorts into one
+1 km (`buffer_m`): the **core**. The download area adds a **touring ring** `RING_M` (2 km, in
+`build/build.py`) beyond the core, drawn around the core plus any `touring_points` (summits reached on
+skins: Norikura-dake, Karamatsu-dake, Goryu-dake, Mt Myoko, each checked against a matching GSI DEM peak).
+Every layer is full detail in the ring except the aerial photo, which stops at z17 there (`RING_MAXZ`) and
+is enlarged beyond; z18 photo covers the core only. Areas overlap slightly (Hakuba North and Central); the
+overlap is kept so each area works alone, and shared tiles are stored once (Cache Storage is keyed by URL). Give the same `area` as an existing entry to merge adjoining resorts into one
 download.
 
 ## Testing
@@ -282,7 +287,10 @@ download.
 `node test/offline-test.js hakuba-central` serves the app locally and downloads the area through
 the app's own storage panel. It then **stops the web server and switches the browser offline**,
 reloads, checks every layer at the worked-example point from zoom 13 to 20, moves the GPS, and
-reads the storage panel. Screenshots and `results.json` go to `test/out/`.
+reads the storage panel. For Hakuba Central, Hakuba North and Myoko it also checks a point in the
+touring ring (below Karamatsu-dake, Hakuba Norikura-dake, Mt Myoko): contours from z15 to z20 on
+Terrain, then after a fresh reload a jump straight to satellite z18.5 and z20, where only the z17
+photo is stored and the app draws it enlarged. Screenshots and `results.json` go to `test/out/`.
 
 `node test/desk-test.js` simulates the trip's likely failures at iPhone 14 size: no signal at all,
 self-check, a fake GPS walk down the longest named run with track recording, a cold start after a
@@ -294,7 +302,7 @@ simulated week unused (browser closed, reopened offline with the clock 7 days ah
 - **GPS stops when the screen locks or the app goes to the background.** iPhone web apps can't track in your pocket, so the app records no track. Keep the screen on while you navigate (the app requests a screen wake lock during downloads; support in Home Screen apps varies by iOS version [?]).
 - **This is a map, not a safety tool.** No avalanche, snowpack, hazard or route information, and contours can be wrong, especially on cliffs, cornices and steep gullies, where a 5 m elevation model smooths the terrain.
 - **Contours** are computed from a 5 m DEM (10 m where the 5 m data has gaps) and lightly smoothed. Small features under about 10 to 15 m aren't shown. Snow depth isn't modelled: the DEM is the summer ground surface.
-- **Imagery** is GSI's latest seamless aerial photo, mostly snow-free and from mixed survey years, with visible seams between source photos. Beyond zoom 18 the photo is enlarged (blurry); contours stay sharp to zoom 20.
+- **Imagery** is GSI's latest seamless aerial photo, mostly snow-free and from mixed survey years, with visible seams between source photos. Beyond zoom 18 the photo is enlarged (blurry), and in the touring ring beyond zoom 17; contours stay sharp to zoom 20.
 - **Terrain layer** detail stops at zoom 16 (hillshade) and 15 (relief), which are GSI's own maximums. Beyond that it's enlarged, with sharp contours on top.
 - **Heading.** The cone shows course over ground when moving above about 2.5 km/h, otherwise the iOS compass (`webkitCompassHeading`), converted from magnetic to true north with GSI's declination table. Phone compasses drift near metal, cars and lift pylons: check against the map.
 - **Readout.** One compact line: map elevation and GPS accuracy, or "Outside map areas" in orange when you're beyond every downloaded area. Tap it for coordinates, GPS altitude, the elevation source and compass detail. The readout, scale bar and credits share one solid block at the bottom left; ⓘ opens sources and the safety note. Controls use solid white backgrounds and dark icons on purpose: pale, see-through styling washes out in glare on snow.
@@ -303,7 +311,7 @@ simulated week unused (browser closed, reopened offline with the clock 7 days ah
 - **GPS altitude** from the phone is less reliable than the *map elevation* line, which reads the stored DEM under the GPS dot. Both are shown.
 - **Storage.** iOS can evict website data that isn't used for a while. A Home Screen web app gets more protection, and the app asks for persistent storage, but iOS decides [?]. Open the storage panel the night before a tour: anything missing shows in red.
 - **Downloads** happen only while the app is open in front, on wifi. There's no background download on iOS.
-- **Area outlines** come from GSI lift lines plus a 1 km buffer. Exit roads and touring summits were added from GSI place labels (see `resorts.json`), are approximate, and won't cover every possible line. Check that your planned line is inside the dashed cyan outline.
+- **Area outlines** come from GSI lift lines plus a 1 km core buffer and a 2 km touring ring (enlarged 16 Dec 2026; earlier downloads show as incomplete until resumed). Exit roads and touring summits were added from GSI place labels (see `resorts.json`), are approximate, and won't cover every possible line. Check that your planned line is inside the dashed cyan outline.
 - **Lifts & runs** come from OpenStreetMap and are incomplete in places (no run names at Hakuba 47 and Goryu; few at Seki Onsen and Ikenotaira). They're for orientation only.
 - **Guide points are approximate and unofficial.** They mark the named lift or run, not a zone's edges or a gate's exact spot, and come from third-party guides that may be out of date.
 - **Contours stop at the dashed area outline**, so outside a downloaded area you get photo and terrain shading only.
