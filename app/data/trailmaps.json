@@ -1,1 +1,359 @@
-{}
+{
+ "happo-one": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/happo-one_2026-27_en-1.jpg?v=afb57292",
+     "w": 4096,
+     "h": 2896,
+     "bytes": 1608541
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Happo-one",
+   "domain": "happo-one.jp",
+   "file": "happo-one_2026-27_en.pdf",
+   "official": true
+  }
+ ],
+ "goryu": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/goryu-47_2026-27_en-1.jpg?v=48a5d386",
+     "w": 4096,
+     "h": 2559,
+     "bytes": 1482263
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Hakuba Goryu",
+   "domain": "hakubagoryu.jp",
+   "file": "goryu-47_2026-27_en.pdf",
+   "official": true
+  }
+ ],
+ "hakuba47": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/goryu-47_2026-27_en-1.jpg?v=48a5d386",
+     "w": 4096,
+     "h": 2559,
+     "bytes": 1482263
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Hakuba Goryu & Hakuba47",
+   "domain": "hakubagoryu.jp",
+   "file": "goryu-47_2026-27_en.pdf",
+   "official": true
+  }
+ ],
+ "iwatake": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/iwatake_2025-26-1.jpg?v=81354d7d",
+     "w": 4096,
+     "h": 2874,
+     "bytes": 1788604
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Hakuba Iwatake Mountain Resort",
+   "domain": "iwatake-mountain-resort.com",
+   "file": "iwatake_2025-26.pdf",
+   "official": true
+  },
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/hakuba-valley_2026_en-1.jpg?v=0aa8a1cf",
+     "w": 4096,
+     "h": 2979,
+     "bytes": 1707926
+    },
+    {
+     "url": "data/trailmaps/hakuba-valley_2026_en-2.jpg?v=0a3f22c9",
+     "w": 4096,
+     "h": 2979,
+     "bytes": 2302778
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Hakuba Valley",
+   "domain": "hakubavalley.com",
+   "file": "hakuba-valley_2026_en.pdf",
+   "official": true,
+   "label": "Hakuba Valley map"
+  }
+ ],
+ "cortina": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/hakuba-cortina_2023-24-1.jpg?v=72a8316a",
+     "w": 4096,
+     "h": 2910,
+     "bytes": 771854
+    }
+   ],
+   "season": "2023-24",
+   "holder": "Hakuba Cortina & Hakuba Norikura",
+   "domain": null,
+   "file": "hakuba-cortina_2023-24.pdf",
+   "official": true
+  },
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/hakuba-valley_2026_en-1.jpg?v=0aa8a1cf",
+     "w": 4096,
+     "h": 2979,
+     "bytes": 1707926
+    },
+    {
+     "url": "data/trailmaps/hakuba-valley_2026_en-2.jpg?v=0a3f22c9",
+     "w": 4096,
+     "h": 2979,
+     "bytes": 2302778
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Hakuba Valley",
+   "domain": "hakubavalley.com",
+   "file": "hakuba-valley_2026_en.pdf",
+   "official": true,
+   "label": "Hakuba Valley map"
+  }
+ ],
+ "tsugaike": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/tsugaike-kogen_2024-25-1.jpg?v=c72c6c9f",
+     "w": 4096,
+     "h": 2900,
+     "bytes": 1675007
+    }
+   ],
+   "season": "2024-25",
+   "holder": "Tsugaike Mountain Resort",
+   "domain": "tsugaike.gr.jp",
+   "file": "tsugaike-kogen_2024-25.pdf",
+   "official": true,
+   "note": "The new six-seat T3 lift replaces the Hannoki No. 3 quad in late December 2026: that lift line on this map is out of date."
+  },
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/hakuba-valley_2026_en-1.jpg?v=0aa8a1cf",
+     "w": 4096,
+     "h": 2979,
+     "bytes": 1707926
+    },
+    {
+     "url": "data/trailmaps/hakuba-valley_2026_en-2.jpg?v=0a3f22c9",
+     "w": 4096,
+     "h": 2979,
+     "bytes": 2302778
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Hakuba Valley",
+   "domain": "hakubavalley.com",
+   "file": "hakuba-valley_2026_en.pdf",
+   "official": true,
+   "label": "Hakuba Valley map"
+  }
+ ],
+ "norikura": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/norikura_2025-26_en-1.jpg?v=1ecbe381",
+     "w": 4096,
+     "h": 2895,
+     "bytes": 1129413
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Hakuba Norikura",
+   "domain": "hakunori.com",
+   "file": "norikura_2025-26_en.pdf",
+   "official": true
+  }
+ ],
+ "madarao": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/tangram_2026-27-1.jpg?v=37307212",
+     "w": 2000,
+     "h": 1414,
+     "bytes": 715541
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Madarao Mountain Resort",
+   "domain": "tangram.jp",
+   "file": "tangram_2026-27.jpg",
+   "official": true,
+   "label": "Madarao Kogen & Tangram"
+  },
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/madarao_2025-26-1.jpg?v=3f6bb911",
+     "w": 4096,
+     "h": 2892,
+     "bytes": 1977759
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Madarao Mountain Resort",
+   "domain": "madarao.jp",
+   "file": "madarao_2025-26.pdf",
+   "official": true,
+   "label": "Madarao map & guide"
+  }
+ ],
+ "tangram": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/tangram_2026-27-1.jpg?v=37307212",
+     "w": 2000,
+     "h": 1414,
+     "bytes": 715541
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Madarao Mountain Resort",
+   "domain": "tangram.jp",
+   "file": "tangram_2026-27.jpg",
+   "official": true,
+   "label": "Madarao Kogen & Tangram"
+  }
+ ],
+ "lotte-arai": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/lotte-arai_2025-26-1.jpg?v=277375a9",
+     "w": 3166,
+     "h": 4096,
+     "bytes": 1460211
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Lotte Arai Resort",
+   "domain": "lottehotel.com",
+   "file": "lotte-arai_2025-26.pdf",
+   "official": true
+  }
+ ],
+ "akakura-kanko": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/akakura-kanko_2025-26-1.jpg?v=ebc817a2",
+     "w": 1300,
+     "h": 1564,
+     "bytes": 362877
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Akakura Kanko Resort",
+   "domain": null,
+   "file": "akakura-kanko_2025-26.webp",
+   "official": true
+  },
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/akakura-kanko_no-skiing_2025-26-1.jpg?v=49fbdbb5",
+     "w": 2897,
+     "h": 4096,
+     "bytes": 1165386
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Akakura Kanko Resort",
+   "domain": null,
+   "file": "akakura-kanko_no-skiing_2025-26.pdf",
+   "official": true,
+   "label": "No-skiing areas"
+  }
+ ],
+ "akakura-onsen": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/akakura-onsen_2021-22_myokotourism-1.jpg?v=5f548962",
+     "w": 1620,
+     "h": 1283,
+     "bytes": 447688
+    }
+   ],
+   "season": "2021-22",
+   "holder": "Myoko Tourism",
+   "domain": null,
+   "file": "akakura-onsen_2021-22_myokotourism.jpg",
+   "official": false
+  }
+ ],
+ "ikenotaira": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/ikenotaira_2026-27-1.jpg?v=8a763ed7",
+     "w": 1358,
+     "h": 1920,
+     "bytes": 583332
+    }
+   ],
+   "season": "2026-27",
+   "holder": "Ikenotaira Onsen Alpen Blick",
+   "domain": "alpenblick-resort.com",
+   "file": "ikenotaira_2026-27.jpg",
+   "official": true
+  }
+ ],
+ "suginohara": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/suginohara_2025-26-1.jpg?v=2e4a2114",
+     "w": 2912,
+     "h": 4096,
+     "bytes": 2079413
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Myoko Suginohara",
+   "domain": "princehotels.co.jp",
+   "file": "suginohara_2025-26.pdf",
+   "official": true
+  }
+ ],
+ "seki-onsen": [
+  {
+   "pages": [
+    {
+     "url": "data/trailmaps/seki-onsen_2025-26_stitched-1.jpg?v=66f5cf0e",
+     "w": 680,
+     "h": 774,
+     "bytes": 135101
+    }
+   ],
+   "season": "2025-26",
+   "holder": "Seki Onsen",
+   "domain": null,
+   "file": "seki-onsen_2025-26_stitched.png",
+   "official": true,
+   "note": "Low-resolution copy: small text may not be readable."
+  }
+ ]
+}

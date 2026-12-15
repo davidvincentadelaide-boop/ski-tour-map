@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215010459';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215065042';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -969,11 +969,10 @@ async function loadTrailmapList() {
   try { TRAILMAPS = await (await fetch(BASE + 'data/trailmaps.json')).json(); } catch (e) { TRAILMAPS = {}; }
   // Add each resort's map pages to its area's download, so they are stored, counted and checked with the tiles.
   for (const a of MANIFEST.areas) {
-    const extra = a.resorts.flatMap(r => (TRAILMAPS[r.id] || []).flatMap(m => m.pages.map(pg => pg.url)));
-    const have = new Set(a.files || []);
-    a.files = [...(a.files || []), ...extra.filter(u => !have.has(u))];
-    const add = a.resorts.flatMap(r => (TRAILMAPS[r.id] || []).flatMap(m => m.pages)).reduce((n, pg) => n + (pg.bytes || 0), 0);
-    a.bytes_total_est = (a.bytes_total_est || 0) + add;
+    const have = new Set(a.files || []), seen = new Map();
+    for (const r of a.resorts) for (const m of TRAILMAPS[r.id] || []) for (const pg of m.pages) if (!have.has(pg.url)) seen.set(pg.url, pg.bytes || 0);
+    a.files = [...(a.files || []), ...seen.keys()];
+    a.bytes_total_est = (a.bytes_total_est || 0) + [...seen.values()].reduce((x, y) => x + y, 0);
   }
 }
 const TM_MAX_SIDE = 4096, TM_MAX_PX = 16e6, TM_MAX_PAGES = 4;   // readable when zoomed, inside iPhone's canvas limit
@@ -1054,7 +1053,7 @@ async function renderTrailmaps() {
     if (t) { nu++; bytes += t.bytes || 0; } if (bi) nb++;
     const m = t || bi, ss = m && seasonStart(m.season), old = m && (ss === null || ss < cur);
     const what = t ? `Your map: ${t.season ? esc(t.season) : 'season unknown'}${old ? ' (older)' : ''} · ${fmtMB(t.bytes || 0)}${bi ? ' (replaces the built-in one)' : ''}`
-      : bi ? `Built in: ${esc(bi.season || 'season unknown')}${old ? ' (older)' : ''} · ${esc(bi.domain || '')}${(TRAILMAPS[r.id] || []).length > 1 ? ` · +${TRAILMAPS[r.id].length - 1} more` : ''}`
+      : bi ? `Built in: ${esc(bi.season || 'season unknown')}${old ? ' (older)' : ''} · ${esc(bi.domain || 'source not confirmed')}${(TRAILMAPS[r.id] || []).length > 1 ? ` · +${TRAILMAPS[r.id].length - 1} more` : ''}`
       : 'No trail map stored';
     const row = document.createElement('div'); row.className = 'tmrow';
     row.innerHTML = `<div class="tmname"><b>${esc(r.name)}</b> <span class="${m ? (old ? 'old' : 'ok') : 'none'}">${what}</span></div>
@@ -1084,7 +1083,7 @@ async function trailmapSheets(id) {
 function credit(r, m) {
   if (m.mine) return `${r.name} · Added on this phone${m.file ? ` (${m.file})` : ''}`;
   const who = m.official === false ? `Trail map, © ${m.holder} (not the resort's own)` : `Official trail map, © ${m.holder}`;
-  return `${r.name}${m.label ? `: ${m.label}` : ''} · ${who} · ${m.domain}`;
+  return `${r.name}${m.label ? `: ${m.label}` : ''} · ${who} · ${m.domain || 'source site not confirmed'}`;
 }
 async function openTrailmap(id) {
   id = id || currentResortId();

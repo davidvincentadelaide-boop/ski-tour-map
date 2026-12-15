@@ -52,29 +52,32 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
         if f.endswith('.jpg'): os.remove(os.path.join(OUT, f))
-    manifest, report, total = {}, [], 0
+    manifest, report, total, done = {}, [], 0, {}   # done: source file -> pages, so a shared map is stored once
     have = set(os.listdir(SRC)) if os.path.isdir(SRC) else set()
     for rid, entries in cfg.items():
         if rid.startswith('_'): continue
-        n = 0
         for e in entries:
             f = next((x for x in e['files'] if x in have), None)
             if not f:
                 report.append(f'{rid}: waiting for {" or ".join(e["files"])}'); continue
             pick = lambda k: e.get(k + '_by_file', {}).get(f, e.get(k))
             path = os.path.join(SRC, f)
-            with tempfile.TemporaryDirectory() as tmp:
-                if f.lower().endswith('.pdf'):
-                    imgs, npages, urls = pdf_pages(path, tmp)
-                else:
-                    imgs, npages, urls = [Image.open(path)], 1, []
-                pages = []
-                for img in imgs:
-                    n += 1
-                    name = f'{rid}-{n}.jpg'
-                    w, h, b = save(img, os.path.join(OUT, name)); total += b
-                    v = hashlib.sha1(open(os.path.join(OUT, name), 'rb').read()).hexdigest()[:8]   # new file -> new address -> re-downloaded
-                    pages.append({'url': f'data/trailmaps/{name}?v={v}', 'w': w, 'h': h, 'bytes': b})
+            if f in done:
+                pages, npages, urls = done[f]
+            else:
+                stem = re.sub(r'\.[a-z]+$', '', f.lower())
+                with tempfile.TemporaryDirectory() as tmp:
+                    if f.lower().endswith('.pdf'):
+                        imgs, npages, urls = pdf_pages(path, tmp)
+                    else:
+                        imgs, npages, urls = [Image.open(path)], 1, []
+                    pages = []
+                    for k, img in enumerate(imgs, 1):
+                        name = f'{stem}-{k}.jpg'
+                        w, h, b = save(img, os.path.join(OUT, name)); total += b
+                        v = hashlib.sha1(open(os.path.join(OUT, name), 'rb').read()).hexdigest()[:8]   # new file -> new address -> re-downloaded
+                        pages.append({'url': f'data/trailmaps/{name}?v={v}', 'w': w, 'h': h, 'bytes': b})
+                done[f] = (pages, npages, urls)
             m = {'pages': pages, 'season': pick('season'), 'holder': pick('holder'), 'domain': pick('domain'), 'file': f,
                  'official': e.get('official', True)}
             for k in ('label', 'note'):
