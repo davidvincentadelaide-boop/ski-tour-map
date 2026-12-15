@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215115456">
+<link rel="stylesheet" href="style.css?v=20261215192803">
 </head>
 <body>
 <script>
@@ -169,8 +169,8 @@
     <div class="lbl">Base map</div>
     <div id="layerseg" role="tablist">
       <button data-layer="satellite">Satellite</button>
-      <button data-layer="terrain">Terrain</button>
-      <button data-layer="blend" class="on">Blend</button>
+      <button data-layer="terrain" class="on">Terrain</button>
+      <button data-layer="blend">Blend</button>
     </div>
     <div id="blendrow"><label for="opacity">Contours</label><input id="opacity" type="range" min="0" max="100" value="85"><span id="opacityval">85%</span></div>
     <div class="lbl">On top</div>
@@ -215,7 +215,7 @@
       </ol>
       <h3>On the hill</h3>
       <ul>
-        <li><b>Layers</b>: Satellite (aerial photo), Terrain (pale topo), Blend (photo with shading); contour strength; Lifts &amp; runs; Guide notes and gates; Ski area outline; Slope angle.</li>
+        <li><b>Layers</b>: Terrain (pale topo, the default), Satellite (aerial photo), Blend (photo with shading). Your choice is kept; contour strength; Lifts &amp; runs; Guide notes and gates; Ski area outline; Slope angle.</li>
         <li><b>Opening</b>: the app opens over Japan and flies in to your start resort (Happo One until you change it in <b>Layers</b>, Start-up). Tap the map to skip the flight. If the GPS already has a fix inside a map area when you tap OK, it skips the flight and opens on you instead (as <b>Me</b> does). The resort menu at the top then shows where you landed: the start resort, or the resort you're standing in (blank if you're outside every resort's outline).</li>
         <li><b>North</b>: if the map is turned, tap to put north up. Tap again for heading up (the map turns as you turn). Turn the map yourself with two fingers.</li>
         <li><b>Me</b>: centre on your position. The ± figure is the GPS error; bigger is worse.</li>
@@ -275,12 +275,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261215115456"></script>
+<script src="app.js?v=20261215192803"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261215115456';
+  var V = '20261215192803';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

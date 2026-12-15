@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215115456';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215192803';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -10,7 +10,9 @@ const LS = window.localStorage;
 
 let MANIFEST = null;
 let map;
-let mode = LS.getItem('mode') || 'blend';
+// Terrain is the default base map. A choice the user made keeps: anything they tapped (marked 'modeUser'), and any
+// saved Satellite or Terrain (only a tap could set those). A saved 'blend' with no mark is just the old default.
+let mode = (() => { const m = LS.getItem('mode'); return m && (LS.getItem('modeUser') || m !== 'blend') ? m : 'terrain'; })();
 if (!LS.getItem('contourStyle2')) { LS.removeItem('opacity'); LS.setItem('contourStyle2', '1'); } // new contour style: reset old 50% default
 let contourOpacity = +(LS.getItem('opacity') ?? 85);
 
@@ -1322,7 +1324,7 @@ async function init() {
   fillResorts();
   // Ask again at every launch for storage the browser won't clear when space runs low (also asked on download).
   (async () => { try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) {} })();
-  document.querySelectorAll('#layerseg button').forEach(b => b.onclick = () => { mode = b.dataset.layer; applyMode(); });
+  document.querySelectorAll('#layerseg button').forEach(b => b.onclick = () => { mode = b.dataset.layer; LS.setItem('modeUser', '1'); applyMode(); });
   document.getElementById('btn-osm').onclick = () => { showOsm = !showOsm; applyMode(); };
   document.getElementById('btn-guide').onclick = () => { showGuide = !showGuide; applyMode(); };
   document.getElementById('btn-skiarea').onclick = () => {

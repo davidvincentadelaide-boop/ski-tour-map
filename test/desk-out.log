@@ -1,6 +1,6 @@
 {
  "download": {
-  "minutes": 2.5
+  "minutes": 3.3
  },
  "flyInOffline": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One",
  "overviewStored": "76 of 76",
@@ -26,7 +26,7 @@
  },
  "coldStartAfterWeek": {
   "opened": true,
-  "seconds": 2.414,
+  "seconds": 2.332,
   "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One",
   "dateInPage": "Tue Dec 22 2026",
   "trackKept": 51,
@@ -40,7 +40,7 @@
  },
  "weakSignal": {
   "opened": true,
-  "seconds": 4.355,
+  "seconds": 4.462,
   "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One"
  },
  "lowStorage": {
