@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261215231531"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdrtop: min(20px, var(--sat)); --hdr: calc(46px + var(--hdrtop)); --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261215232507"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -72,7 +72,7 @@ button:disabled { opacity: .45; }
 button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #topbar { position: absolute; top: calc(var(--sat) + var(--hdr) + 8px); left: 8px; right: 64px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
 #topbar > * { pointer-events: auto; }
-#header { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--sat) + var(--hdr)); padding: var(--sat) calc(var(--sar) + 8px) 0 calc(var(--sal) + 12px);   /* contents centred in the 46 px below the status bar */
+#header { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--sat) + var(--hdr)); padding: calc(var(--sat) + var(--hdrtop)) calc(var(--sar) + 8px) 0 calc(var(--sal) + 12px);   /* solid navy band of --hdrtop under the status bar (iOS blurs the top edge of a Home Screen app), then contents centred in the 46 px below it */
   background: #0b2545; color: #fff; display: flex; align-items: center; gap: 10px; z-index: 3; border-bottom: 1px solid #06172d; }
 #apptitle { font-weight: 700; font-size: 17px; letter-spacing: .01em; white-space: nowrap; flex: none; display: flex; align-items: center; gap: 7px; }
 #logo { width: 38px; height: 28px; flex: none; }
