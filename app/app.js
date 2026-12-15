@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215224934';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215231531';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
