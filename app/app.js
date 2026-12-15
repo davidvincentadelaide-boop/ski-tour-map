@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215192803';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215194946';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -232,7 +232,7 @@ function applyMode() {
   map.setPaintProperty('skiarea-line', 'line-color', darkMap ? '#ffffff' : '#0b2545');   // navy dots vanish on the dark map
   map.setPaintProperty('skiarea-casing', 'line-color', darkMap ? '#0b2545' : '#ffffff');
   document.getElementById('btn-dark').classList.toggle('on', darkMap); LS.setItem('dark', darkMap ? '1' : '0');
-  document.getElementById('btn-saver').classList.toggle('on', batterySaver); LS.setItem('saver', batterySaver ? '1' : '0');
+  document.getElementById('btn-saver').classList.toggle('on', batterySaver); document.body.classList.toggle('saver', batterySaver); LS.setItem('saver', batterySaver ? '1' : '0');
 }
 
 /* ------------------------------------------------------------ tile lists */
@@ -898,6 +898,7 @@ function setTracking(on) {
 function renderRec() {
   const r = document.getElementById('ro-rec'); if (!r) return;
   r.textContent = tracking ? '● REC' : '○ REC'; r.classList.toggle('on', tracking);
+  const bar = document.getElementById('recbar'); if (bar) bar.hidden = !tracking;
   r.setAttribute('aria-pressed', String(tracking)); r.title = tracking ? 'Recording your track: tap to stop' : 'Tap to record your track';
 }
 // A tap from the user (REC spot or the Lines switch). Starting also keeps the screen on, since a locked screen stops GPS

@@ -1,4 +1,4 @@
-:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261215192803"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+:root { --hdr: 46px; --bot: max(calc(var(--sab) - 14px), 8px); --build: "20261215194946"; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: var(--appH, 100%); position: relative; overflow: hidden; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #0b2545; color: #111; }
@@ -105,9 +105,19 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 #ro-row { display: flex; align-items: baseline; gap: 6px; }
 #ro-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* REC spot: same size as the text; the invisible ::before widens the tap area without making anything bigger */
-#ro-rec { position: relative; flex: none; color: #9a9a9a; font-weight: 700; padding-left: 6px; border-left: 1px solid #ddd; white-space: nowrap; }
-#ro-rec.on { color: #d32f2f; }
-#ro-rec::before { content: ""; position: absolute; inset: -6px -10px -8px -4px; }
+/* REC pill: red outline when off; filled red with a slow pulse while recording. The padding and border come out of the old
+   invisible tap margin, so the area a finger can hit is the same as before. */
+#ro-rec { position: relative; flex: none; color: #c62828; font-weight: 700; font-size: 12px; line-height: 14px; padding: 0 5px; border: 1.5px solid #d32f2f; border-radius: 9px; white-space: nowrap; align-self: center; }
+#ro-rec.on { color: #fff; background: #d32f2f; }
+#ro-rec.on::after { content: ""; position: absolute; inset: -1.5px; border-radius: 9px; background: #ff8a80; opacity: 0; animation: recpulse 2.4s ease-in-out infinite; pointer-events: none; mix-blend-mode: screen; }
+@keyframes recpulse { 50% { opacity: .55; } }
+#ro-rec::before { content: ""; position: absolute; inset: -7.5px -9.8px -9.4px -5.5px; }
+/* While recording: a thin red line across the top of the screen, over every panel, so a running track is never forgotten */
+#recbar { position: fixed; left: 0; right: 0; top: var(--sat); height: 3px; background: #e53935; z-index: 50; pointer-events: none; }
+#recbar[hidden] { display: none; }
+/* Battery saver and reduced motion: a steady fill, no pulse */
+body.saver #ro-rec.on::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { #ro-rec.on::after { animation: none; } }
 #ro-more { margin-top: 4px; padding-top: 4px; border-top: 1px solid #ddd; font-size: 12px; font-weight: 400; }
 #inforow { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 10px; line-height: 13px; color: #333; white-space: nowrap; }
 #attrib { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
