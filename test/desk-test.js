@@ -74,7 +74,9 @@ async function selfCheck(page) {
     const r = fc.features.filter(f => f.properties.kind === 'run' && f.geometry.type === 'LineString' && f.properties.name).sort((a, b) => len(b.geometry.coordinates) - len(a.geometry.coordinates))[0];
     return { name: r.properties.name, coords: r.geometry.coordinates };
   });
-  await page.click('#btn-lines'); if (!(await page.evaluate(() => tracking))) await page.click('#tr-toggle'); await page.click('[data-close=lines]');
+  // Start recording with the quick switch (REC spot on the readout line), as on the hill.
+  if (!(await page.evaluate(() => tracking))) await page.click('#ro-rec');
+  const quick = await page.evaluate(() => ({ tracking, awake, rec: document.getElementById('ro-rec').textContent, detailOpen: !document.getElementById('ro-more').hidden }));
   await page.click('#btn-centre');
   const step = Math.max(1, Math.floor(run.coords.length / 40)); const eles = new Set(); let moved = 0, prev = null;
   for (let i = 0; i < run.coords.length; i += step) {
@@ -85,7 +87,7 @@ async function selfCheck(page) {
   }
   await sleep(1500);
   R.walk = { run: run.name, fixes: Math.ceil(run.coords.length / step), markerMoves: moved, distinctElevations: eles.size,
-    trackPoints: await page.evaluate(() => trackPts.length), coverage: await page.textContent('#ro-line') };
+    trackPoints: await page.evaluate(() => trackPts.length), quickSwitch: quick, coverage: await page.textContent('#ro-line') };
   await page.screenshot({ path: path.join(OUT, 'walk.png') });
 
   // 4. cold start after a week: close everything, reopen offline with the clock 7 days ahead

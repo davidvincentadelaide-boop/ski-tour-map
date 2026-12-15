@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215065042';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215070843';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -257,7 +257,8 @@ async function checkArea(area, keySet) {
   for (const u of urls) (keySet.has(u) ? present++ : missing.push(u));
   const rec = await storedRecord(area.id);
   const rec0 = await storedRecord(area.id);
-  areaState[area.id] = { ...(areaState[area.id] || {}), total: urls.length, present, missing: missing.length, checked: Date.now(), wanted: !!(rec0.downloaded || rec0.selected) };
+  // Update the record in place: a download running at the same time holds this object and must see the same one.
+  Object.assign(areaState[area.id] ||= {}, { total: urls.length, present, missing: missing.length, checked: Date.now(), wanted: !!(rec0.downloaded || rec0.selected) });
   rec.lastCheck = { present, total: urls.length, at: Date.now() }; await idb.put('areas', rec);
   return { present, total: urls.length, missing };
 }
@@ -494,9 +495,9 @@ function renderLine() {
   const age = Math.round((Date.now() - lastFixAt) / 1000);
   const acc = `<span class="${me.acc > 30 ? 'bad' : ''}">±${Math.round(me.acc)} m</span>`;
   const stale = age > 10 ? ` <span class="bad">${age}s old</span>` : '';
-  if (covState === 'out') { el.innerHTML = `<span class="bad">Outside map areas</span> · ${acc}${stale}${tracking ? ' · <span class="rec">● REC</span>' : ''}`; return; }
+  if (covState === 'out') { el.innerHTML = `<span class="bad">Outside map areas</span> · ${acc}${stale}`; return; }
   const ele = mapEle != null ? `${Math.round(mapEle).toLocaleString()} m` : 'Elevation n/a';
-  el.innerHTML = `${ele} · ${acc}${stale}${covState === 'partial' ? ' · <span class="bad">not downloaded</span>' : ''}${tracking ? ' · <span class="rec">● REC</span>' : ''}`;
+  el.innerHTML = `${ele} · ${acc}${stale}${covState === 'partial' ? ' · <span class="bad">not downloaded</span>' : ''}`;
 }
 function inRing(pt, ring) {
   let ins = false;
@@ -800,7 +801,8 @@ async function setAwake(on) {
     try { wakeSentinel = await navigator.wakeLock.request('screen'); }
     catch (e) {
       awake = false;
-      alert('This iPhone did not allow "keep screen on" for the app. Instead set Settings > Display & Brightness > Auto-Lock to Never while touring (and back afterwards).');
+      // Say it once per session: REC tries this on every start, and a repeat pop-up with gloves on is a nuisance.
+      if (!sessionStorage.getItem('wakeWarned')) { sessionStorage.setItem('wakeWarned', '1'); alert('This iPhone did not allow "keep screen on" for the app. Instead set Settings > Display & Brightness > Auto-Lock to Never while touring (and back afterwards).'); }
     }
   } else { try { await wakeSentinel?.release(); } catch (e) {} wakeSentinel = null; }
   document.getElementById('btn-awake').classList.toggle('on', awake);
@@ -842,8 +844,23 @@ async function recordFix(c, t) {
 function setTracking(on) {
   tracking = on; LS.setItem('tracking', on ? '1' : '0');
   document.getElementById('tr-toggle').classList.toggle('on', on);
+  renderRec();
   if (on && !gpsStarted) startGps();
   renderLine(); renderTrackPanel();
+}
+// The REC spot at the end of the readout line: always there, so recording is one tap. Dim when off, red when on.
+function renderRec() {
+  const r = document.getElementById('ro-rec'); if (!r) return;
+  r.textContent = tracking ? '● REC' : '○ REC'; r.classList.toggle('on', tracking);
+  r.setAttribute('aria-pressed', String(tracking)); r.title = tracking ? 'Recording your track: tap to stop' : 'Tap to record your track';
+}
+// A tap from the user (REC spot or the Lines switch). Starting also keeps the screen on, since a locked screen stops GPS
+// and leaves gaps; stopping turns it off again only if it was switched on this way.
+let awakeForTrack = false;
+async function userSetTracking(on) {
+  setTracking(on);
+  if (on && !awake) { await setAwake(true); awakeForTrack = awake; }
+  else if (!on && awakeForTrack) { awakeForTrack = false; if (awake) setAwake(false); }
 }
 function renderTrackPanel() {
   const el = document.getElementById('tr-stats'); if (!el) return;
@@ -1237,13 +1254,16 @@ async function init() {
   document.getElementById('btn-slope').onclick = () => { showSlope = !showSlope; applyMode(); };
   document.getElementById('btn-dark').onclick = () => { darkMap = !darkMap; applyMode(); };
   document.getElementById('btn-saver').onclick = () => { batterySaver = !batterySaver; applyMode(); if (gpsStarted) startGps(); };
-  document.getElementById('tr-toggle').onclick = () => setTracking(!tracking);
+  document.getElementById('tr-toggle').onclick = () => userSetTracking(!tracking);
+  document.getElementById('ro-rec').onclick = (e) => { e.stopPropagation(); userSetTracking(!tracking); };
+  document.getElementById('ro-rec').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); userSetTracking(!tracking); } };
+  renderRec();
   document.getElementById('tr-export').onclick = exportTrack;
   document.getElementById('tr-clear').onclick = clearTrack;
   document.getElementById('st-selfcheck').onclick = selfCheck;
   document.getElementById('tr-toggle').classList.toggle('on', tracking);
   document.getElementById('lg-info').onclick = () => { const h = document.querySelector('#slopelegend .hint2'); h.hidden = !h.hidden; document.getElementById('lg-info').setAttribute('aria-expanded', String(!h.hidden)); };
-  document.getElementById('btn-awake').onclick = () => setAwake(!awake);
+  document.getElementById('btn-awake').onclick = () => { awakeForTrack = false; setAwake(!awake); };
   document.getElementById('btn-share').onclick = openShare;
   const ro = document.getElementById('readout');
   ro.onclick = () => { const m = document.getElementById('ro-more'); m.hidden = !m.hidden; const f = window.__fit; if (f) document.getElementById('ro-fit').textContent = `Display: screen ${f.screen}, window ${f.inner}, using ${f.used} px tall${f.standalone ? ' (home-screen app)' : ''}`; ro.setAttribute('aria-expanded', String(!m.hidden)); };

@@ -5,36 +5,44 @@
  "selfCheckOffline": [
   "App: stored ✓",
   "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
-  "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,871 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines"
+  "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,876 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
+  "Trail maps: 15 built inOlder season or unknown: Hakuba Cortina, Hakuba Norikura, Tsugaike, Hakuba Iwatake, Seki Onsen, Akakura Kanko, Akakura Onsen, Suginohara, Lotte Arai"
  ],
  "walk": {
   "run": "パノラマ林道",
   "fixes": 50,
   "markerMoves": 49,
-  "distinctElevations": 48,
+  "distinctElevations": 49,
   "trackPoints": 50,
-  "coverage": "1,010 m · ±7 m · ● REC"
+  "quickSwitch": {
+   "tracking": true,
+   "awake": true,
+   "rec": "● REC",
+   "detailOpen": false
+  },
+  "coverage": "1,010 m · ±7 m"
  },
  "coldStartAfterWeek": {
   "opened": true,
-  "seconds": 2.033,
-  "dateInPage": "Mon Dec 21 2026",
+  "seconds": 1.519,
+  "dateInPage": "Tue Dec 22 2026",
   "trackKept": 50,
   "selfCheck": [
    "App: stored ✓",
    "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
-   "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,871 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines"
+   "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,876 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
+   "Trail maps: 15 built inOlder season or unknown: Hakuba Cortina, Hakuba Norikura, Tsugaike, Hakuba Iwatake, Seki Onsen, Akakura Kanko, Akakura Onsen, Suginohara, Lotte Arai"
   ],
-  "liftsOnScreen": 30
+  "liftsOnScreen": 26
  },
  "weakSignal": {
   "opened": true,
-  "seconds": 4.999
+  "seconds": 5.372
  },
  "lowStorage": {
   "status": "Phone storage is full, so Madarao & Tangram is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.",
-  "state": "MISSING 1,954 of 1,979 tiles",
-  "warnBar": "⚠ Offline map incomplete. Madarao & Tangram: 1,954 tiles missing",
+  "state": "MISSING 1,956 of 1,981 tiles",
+  "warnBar": "⚠ Offline map incomplete. Madarao & Tangram: 1,956 tiles missing",
   "pageErrors": []
  }
 }
