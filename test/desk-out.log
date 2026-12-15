@@ -1,11 +1,13 @@
 {
  "download": {
-  "minutes": 3.1
+  "minutes": 3.5
  },
+ "flyInOffline": "landed 36.702, 137.819 z14.0",
+ "overviewStored": "76 of 76",
  "selfCheckOffline": [
   "App: stored ✓",
   "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
-  "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,876 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
+  "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,952 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
   "Trail maps: 15 built inOlder season or unknown: Hakuba Cortina, Hakuba Norikura, Tsugaike, Hakuba Iwatake, Seki Onsen, Akakura Kanko, Akakura Onsen, Suginohara, Lotte Arai"
  ],
  "walk": {
@@ -24,25 +26,27 @@
  },
  "coldStartAfterWeek": {
   "opened": true,
-  "seconds": 1.254,
+  "seconds": 2.155,
+  "flyIn": "landed 36.702, 137.819 z14.0",
   "dateInPage": "Tue Dec 22 2026",
-  "trackKept": 50,
+  "trackKept": 51,
   "selfCheck": [
    "App: stored ✓",
    "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
-   "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,876 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
+   "Happo One, Iwatake, Hakuba 47 & Goryu: all 5,952 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
    "Trail maps: 15 built inOlder season or unknown: Hakuba Cortina, Hakuba Norikura, Tsugaike, Hakuba Iwatake, Seki Onsen, Akakura Kanko, Akakura Onsen, Suginohara, Lotte Arai"
   ],
-  "liftsOnScreen": 10
+  "liftsOnScreen": 19
  },
  "weakSignal": {
   "opened": true,
-  "seconds": 4.361
+  "seconds": 4.216,
+  "flyIn": "landed 36.702, 137.819 z14.0"
  },
  "lowStorage": {
   "status": "Phone storage is full, so Madarao & Tangram is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.",
-  "state": "MISSING 1,956 of 1,981 tiles",
-  "warnBar": "⚠ Offline map incomplete. Madarao & Tangram: 1,956 tiles missing",
+  "state": "MISSING 1,954 of 2,057 tiles",
+  "warnBar": "⚠ Offline map incomplete. Madarao & Tangram: 1,954 tiles missing",
   "pageErrors": []
  }
 }

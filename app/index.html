@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215080243">
+<link rel="stylesheet" href="style.css?v=20261215104830">
 </head>
 <body>
 <script>
@@ -181,6 +181,8 @@
     <div class="lbl">Battery</div>
     <button id="btn-saver" class="tog" title="GPS fix every 20 seconds instead of continuously"><span class="sw-ic saver"></span><span class="t">Battery saver<small>GPS every 20 s instead of continuously; the dot updates less often</small></span><span class="sw"></span></button>
     <button id="btn-dark" class="tog" title="Darker map"><span class="sw-ic dark"></span><span class="t">Dark map<small>Dimmer map; saves some battery on iPhone screens</small></span><span class="sw"></span></button>
+    <div class="lbl">Start-up</div>
+    <div id="homerow"><label for="homeresort">Open at</label><select id="homeresort" aria-label="Resort the app opens at"></select></div>
     <button id="layers-help" class="linkbtn">How to use this map</button>
   </div>
 
@@ -214,6 +216,7 @@
       <h3>On the hill</h3>
       <ul>
         <li><b>Layers</b>: Satellite (aerial photo), Terrain (pale topo), Blend (photo with shading); contour strength; Lifts &amp; runs; Guide notes and gates; Ski area outline; Slope angle.</li>
+        <li><b>Opening</b>: the app opens over Japan and flies in to your start resort (Happo One until you change it in <b>Layers</b>, Start-up). Tap the map to skip the flight.</li>
         <li><b>North</b>: if the map is turned, tap to put north up. Tap again for heading up (the map turns as you turn). Turn the map yourself with two fingers.</li>
         <li><b>Me</b>: centre on your position. The ± figure is the GPS error; bigger is worse.</li>
         <li><b>Lines</b>: <i>Draw a line</i> (tap points on the map, it shows the length) or <i>Import GPX</i> from Files. Lines stay on the phone and work offline.</li>
@@ -272,12 +275,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261215080243"></script>
+<script src="app.js?v=20261215104830"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261215080243';
+  var V = '20261215104830';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

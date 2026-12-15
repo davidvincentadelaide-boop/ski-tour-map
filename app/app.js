@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215080243';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261215104830';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -241,7 +241,34 @@ function areaUrls(area) {
     for (const [z, y, x0, x1] of L.runs) for (let x = x0; x <= x1; x++) urls.push(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y));
   }
   for (const f of area.files || []) urls.push(BASE + f);
+  for (const u of overviewUrls()) urls.push(u);
   return urls;
+}
+/* Low-zoom photo and shaded-relief tiles for the opening fly-in: all Japan at z5, central Honshu at z6, the
+   Hakuba to Myoko corridor at z7 to z9, the resorts at z10. Shared by every area download (stored once), and
+   fetched in the background on launch, so the fly-in isn't grey even offline. */
+const OV_BOXES = [[5, 128.0, 30.0, 146.5, 46.0], [6, 132.0, 33.0, 142.0, 40.0], [7, 137.3, 36.3, 138.7, 37.3], [8, 137.3, 36.3, 138.7, 37.3], [9, 137.3, 36.3, 138.7, 37.3], [10, 137.7, 36.6, 138.35, 37.05]];
+let _ov = null;
+function overviewUrls() {
+  if (_ov) return _ov;
+  const tx = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
+  const ty = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+  _ov = [];
+  for (const [z, w, so, e, n] of OV_BOXES) for (let x = tx(w, z); x <= tx(e, z); x++) for (let y = ty(n, z); y <= ty(so, z); y++)
+    for (const [lay, ext] of [['seamlessphoto', 'jpg'], ['hillshademap', 'png']]) _ov.push(`${GSI}/${lay}/${z}/${x}/${y}.${ext}`);
+  return _ov;
+}
+async function prefetchOverview(limitMs) {
+  // Store any overview tile not yet stored. With limitMs, give up waiting after that long (the rest carries on).
+  if (!navigator.onLine) return;
+  const cache = await caches.open(TILE_CACHE), ks = await cacheKeySet();
+  const todo = overviewUrls().filter(u => !ks.has(u)); if (!todo.length) return;
+  let i = 0;
+  const worker = async () => { while (i < todo.length) { const u = todo[i++]; try { const r = await fetch(u, { mode: 'cors' });
+    if (r.ok) await cache.put(u, new Response(await r.blob(), { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } }));
+    else if (r.status === 404) await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); } catch (e) { if (e && e.name === 'QuotaExceededError') return; } } };
+  const all = Promise.all(Array.from({ length: DL_CONCURRENCY }, worker));
+  if (limitMs) await Promise.race([all, sleep(limitMs)]); else await all;
 }
 const fmtMB = b => b >= 1e9 ? (b / 1e9 >= 10 ? Math.round(b / 1e9) : (b / 1e9).toFixed(1)) + ' GB' : (b / 1e6 >= 100 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
 
@@ -857,7 +884,28 @@ function renderRec() {
 // A tap from the user (REC spot or the Lines switch). Starting also keeps the screen on, since a locked screen stops GPS
 // and leaves gaps; stopping turns it off again only if it was switched on this way.
 let awakeForTrack = false;
+/* Start resort: the app opens over Japan and flies in to it after the first screen. Happo One until changed. */
+const HOME_KEY = 'homeResort';
+function homeResort() { const id = LS.getItem(HOME_KEY) || 'happo-one'; return allResorts().find(r => r.id === id) || allResorts().find(r => r.id === 'happo-one'); }
+const JAPAN_VIEW = { center: [137.6, 37.4], zoom: 5 };
+let flyIn = null;   // { target } while the opening flight runs
+async function startFlyIn() {
+  const r = homeResort(); if (!r) return;
+  const target = { center: [r.center[1], r.center[0]], zoom: 14 };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { map.jumpTo(target); return; }
+  flyIn = { target }; window.__flying = true;
+  await prefetchOverview(1500);          // online: get the low-zoom tiles first so the flight isn't grey
+  if (!flyIn) return;                    // skipped while waiting
+  map.flyTo({ ...target, duration: 4500, curve: 1.3, essential: true });
+  map.once('moveend', endFlyIn);
+}
+function endFlyIn() { flyIn = null; window.__flying = false; }
+function skipFlyIn() {
+  // Any touch on the map, or a button that moves the map, ends the flight: jump straight to the resort.
+  if (!flyIn) return; const t = flyIn.target; endFlyIn(); map.stop(); map.jumpTo(t);
+}
 function centreOnMe() {
+  skipFlyIn();
   follow = true; document.getElementById('btn-centre').classList.add('on');
   if (me) map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 15) });
 }
@@ -1204,17 +1252,16 @@ function fillResorts() {
   }
   sel.onchange = () => {
     const r = Object.values(regions).flat().find(x => x.id === sel.value); if (!r) return;
-    map.flyTo({ center: [r.center[1], r.center[0]], zoom: 14 }); follow = false; document.getElementById('btn-centre').classList.remove('on');
+    endFlyIn(); map.flyTo({ center: [r.center[1], r.center[0]], zoom: 14 }); follow = false; document.getElementById('btn-centre').classList.remove('on');
   };
 }
 
 async function init() {
   MANIFEST = await (await fetch(BASE + 'data/areas.json')).json();
   await loadTrailmapList();
-  const saved = JSON.parse(LS.getItem('view') || 'null');
   map = new maplibregl.Map({
     container: 'map', style: buildStyle(),
-    center: saved ? saved.c : [137.8187, 36.7019], zoom: saved ? saved.z : 13,
+    center: JAPAN_VIEW.center, zoom: JAPAN_VIEW.zoom,   // opens over Japan; flies to the start resort after the first screen
     minZoom: 5, maxZoom: 20, maxPitch: 0, pitchWithRotate: false, touchPitch: false, attributionControl: false,
   });
   // Two-finger rotate is on; the compass button shows the bearing and snaps back to north.
@@ -1277,7 +1324,13 @@ async function init() {
   const op = document.getElementById('opacity'); op.value = contourOpacity; document.getElementById('opacityval').textContent = contourOpacity + '%';
   op.oninput = () => { contourOpacity = +op.value; document.getElementById('opacityval').textContent = op.value + '%'; LS.setItem('opacity', op.value); applyMode(); };
 
-  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); startGps(); enableCompass(); };
+  document.getElementById('intro-ok').onclick = () => { hide('intro'); LS.setItem('skiareaSeen', '1'); startGps(); enableCompass(); startFlyIn(); };
+  // Tap or drag on the map during the fly-in skips it.
+  ['pointerdown', 'wheel'].forEach(t => map.getCanvasContainer().addEventListener(t, skipFlyIn, { capture: true, passive: true }));
+  setTimeout(() => prefetchOverview(), 4000);
+  const hs = document.getElementById('homeresort');
+  hs.innerHTML = allResorts().map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join(''); hs.value = homeResort().id;
+  hs.onchange = () => LS.setItem(HOME_KEY, hs.value);
   document.getElementById('btn-centre').onclick = centreOnMe;
   document.getElementById('btn-compass').onclick = onCompassBtn;
   document.getElementById('btn-layers').onclick = () => show('layers');

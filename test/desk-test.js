@@ -27,8 +27,14 @@ async function open(ctx, errs) {
   const t0 = Date.now();
   await page.goto(URL_, { timeout: 60000 }).catch(e => errs.push('goto: ' + e.message.split('\n')[0]));
   const ok = await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 60000 }).then(() => true).catch(() => false);
-  if (await page.isVisible('#intro-ok').catch(() => false)) await page.click('#intro-ok');
-  return { page, ok, secs: (Date.now() - t0) / 1000 };
+  const secs = (Date.now() - t0) / 1000;
+  let fly = null;
+  if (await page.isVisible('#intro-ok').catch(() => false)) {
+    await page.click('#intro-ok');
+    // Opening fly-in from Japan to the start resort: wait for it to land and note where.
+    fly = await page.waitForFunction(() => !window.__flying, null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `landed ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}`; })).catch(() => 'still flying after 20 s');
+  }
+  return { page, ok, secs, fly };
 }
 async function selfCheck(page) {
   await page.click('#btn-storage'); await page.click('#st-selfcheck');
@@ -63,6 +69,8 @@ async function selfCheck(page) {
   server.kill(); await sleep(500); await ctx.setOffline(true);
   await page.reload(); await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
   if (await page.isVisible('#intro-ok')) await page.click('#intro-ok');
+  R.flyInOffline = await page.waitForFunction(() => !window.__flying, null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `landed ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}`; })).catch(() => 'still flying after 20 s');
+  R.overviewStored = await page.evaluate(async () => { const ks = await cacheKeySet(); return overviewUrls().filter(u => ks.has(u)).length + ' of ' + overviewUrls().length; });
 
   // 2. self-check offline
   R.selfCheckOffline = await selfCheck(page);
@@ -96,7 +104,7 @@ async function selfCheck(page) {
   await ctx.addInitScript(() => { const off = 7 * 864e5, D = Date; class FD extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])); } static now() { return D.now() + off; } } window.Date = FD; });
   errs = [];
   const cold = await open(ctx, errs); page = cold.page;
-  R.coldStartAfterWeek = { opened: cold.ok, seconds: cold.secs, dateInPage: await page.evaluate(() => new Date().toDateString()),
+  R.coldStartAfterWeek = { opened: cold.ok, seconds: cold.secs, flyIn: cold.fly, dateInPage: await page.evaluate(() => new Date().toDateString()),
     trackKept: await page.evaluate(() => trackPts.length), selfCheck: await selfCheck(page),
     liftsOnScreen: await page.evaluate(() => window.__map.queryRenderedFeatures({ layers: ['osm-lift'] }).length) };
   await page.screenshot({ path: path.join(OUT, 'cold-start.png') });
@@ -107,7 +115,7 @@ async function selfCheck(page) {
   ctx = await chromium.launchPersistentContext(dir, { ...IPHONE, args, geolocation: { latitude: 36.6973, longitude: 137.806, accuracy: 6 } });
   errs = [];
   const weak = await open(ctx, errs); page = weak.page;
-  R.weakSignal = { opened: weak.ok, seconds: weak.secs };
+  R.weakSignal = { opened: weak.ok, seconds: weak.secs, flyIn: weak.fly };
   await ctx.close(); hang.close(); await sleep(300);
 
   // 6. low storage: online again, but the phone refuses to store more after 25 files
