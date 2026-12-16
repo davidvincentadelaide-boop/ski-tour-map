@@ -70,7 +70,7 @@
     "resort": "hakuba-norikura",
     "kind": "gate",
     "name": "Alps #11 lift",
-    "note": "Resort rules per guide: helmet, avalanche gear, waiver and armband. Runs about 9:00 to 14:00 when open [?].",
+    "note": "Resort rules per guide: helmet, avalanche gear, waiver and armband. Runs about 9:30 to 15:00 when open [?]. Online entry form first, ¥2,000 armband through the resort app, hand the armband back to patrol HQ near the No. 5 base.",
     "anchor": "OSM: Mountain Sightseeing Lift Alps No.11 Pair Lift (bottom)",
     "ele": 1128,
     "area": "hakuba-north"
@@ -90,7 +90,7 @@
     "resort": "tsugaike",
     "kind": "info",
     "name": "Gate registration",
-    "note": "Register for the gates at Jacky's Cafeteria (2nd floor) near the gondola top, after the online video. Wear the armband.",
+    "note": "Register for the gates at Jacky's Cafeteria (2nd floor) near the gondola top, after the online video. Wear the armband. Backcountry only through the designated gates, with a climbing form at the gondola base.",
     "anchor": "OSM: Eve Gondola (top)",
     "ele": 1574,
     "area": "hakuba-north"
@@ -110,7 +110,7 @@
     "resort": "tsugaike",
     "kind": "gate",
     "name": "Gates 1 to 5",
-    "note": "Gates 1 to 2: easier trees. Gates 3 to 5: steep trees under the gondola [?]. Sources disagree on 4 or 5 gates. Check the resort map.",
+    "note": "Gates 1 to 2: easier trees. Gates 3 to 5: steep trees under the gondola. Adults 18+ only; junior-high only with an adult, high school with parent consent. Sources disagree on 4 or 5 gates. Check the resort map.",
     "anchor": "OSM: Eve Gondola (mid)",
     "ele": 1224,
     "area": "hakuba-north"
@@ -250,7 +250,7 @@
     "resort": "hakuba-47",
     "kind": "info",
     "name": "Route 8 / Tree Riding Zone",
-    "note": "Tree Skiing Area: open, no armband. Tree Riding Zone: register 9 to 10 am at Restaurant Alice, ¥500 cash armband (2026-27 rules not yet published).",
+    "note": "Tree Skiing Area: open, no armband. Tree Riding Zone: register at Restaurant Alice at the base, 9 to 10 am, before riding up (¥500 cash armband in earlier seasons [?]). The 2026-27 resort map calls the Tree Riding Zone members-only (sign-up on the resort website). No sidecountry: passes pulled.",
     "anchor": "OSM: Gondola Lift Line 8 (top)",
     "ele": 1170,
     "area": "hakuba-central"
@@ -270,7 +270,7 @@
     "resort": "goryu",
     "kind": "gate",
     "name": "Gate beside Alps No. 4 chair",
-    "note": "Gated backcountry. Resort rule: full backcountry gear.",
+    "note": "Gated backcountry. Resort rule: full backcountry gear. Climbing registration online or at the ticket window.",
     "anchor": "OSM: Alps Four Chair Lift (top)",
     "ele": 1641,
     "area": "hakuba-central"
@@ -470,7 +470,7 @@
     "resort": "lotte-arai",
     "kind": "gate",
     "name": "Big Bowl (hike)",
-    "note": "Hike from the top lift (Zendana, about 1,280 m) toward Mt Okenashi. Gated.",
+    "note": "Hike from the top lift (Zendana, about 1,280 m) toward Mt Okenashi. Gated. Zones open only once patrol opens them. Permanently closed areas are roped: stay out. The back of Okenashi is a long hike out.",
     "anchor": "OSM: Zendana Lift (top)",
     "ele": 1279,
     "area": "lotte-arai"
@@ -488,9 +488,9 @@
    "properties": {
     "id": "akakura-maeyama",
     "resort": "akakura-kanko",
-    "kind": "gate",
-    "name": "Mt Maeyama",
-    "note": "Guide: a beacon-checked gate at the resort top leads toward Mt Maeyama. Point is the GSI summit, not the gate. Patrol is strict about off-piste that crosses under a lift line.",
+    "kind": "info",
+    "name": "Mt Maeyama (summit)",
+    "note": "Guide: a beacon-checked gate at the resort top leads toward Mt Maeyama (see Maeyama gate). This point is the GSI summit. Patrol is strict about off-piste that crosses under a lift line.",
     "anchor": "fixed coordinates",
     "ele": 1932,
     "area": "myoko-kogen"
@@ -514,6 +514,2392 @@
     "anchor": "OSM: 三田原第3高速リフト (top)",
     "ele": 1857,
     "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.8277,
+     36.6846
+    ]
+   },
+   "properties": {
+    "id": "h47-trz-register",
+    "resort": "hakuba-47",
+    "kind": "info",
+    "name": "Tree Riding Zone registration (base)",
+    "note": "Register here (Restaurant Alice, Gondola Line 8 bottom), 9 to 10 am, before riding up. Members-only on the 2026-27 resort map.",
+    "anchor": "fixed coordinates",
+    "ele": 820,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     138.1412,
+     36.893
+    ]
+   },
+   "properties": {
+    "id": "akakura-maeyama-gate",
+    "resort": "akakura-kanko",
+    "kind": "gate",
+    "name": "Maeyama gate (estimate)",
+    "note": "Gate toward Mt Maeyama. Beacon check. Position read off the trail map (top of Hotel lift No. 5).",
+    "anchor": "fixed coordinates",
+    "ele": 1489,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.7993,
+     36.697
+    ]
+   },
+   "properties": {
+    "id": "happo-bc-gate",
+    "resort": "happo-one",
+    "kind": "gate",
+    "name": "Backcountry gate",
+    "note": "Gate to backcountry only. Beacon check; climbing plan required.",
+    "anchor": "fixed coordinates",
+    "ele": 1828,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.812,
+     36.6982
+    ]
+   },
+   "properties": {
+    "id": "happo-offpiste",
+    "resort": "happo-one",
+    "kind": "info",
+    "name": "Off-piste rule",
+    "note": "Off-piste outside the official tree zones is not permitted.",
+    "anchor": "fixed coordinates",
+    "ele": 1474,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.8797,
+     36.7866
+    ]
+   },
+   "properties": {
+    "id": "cortina-5-left",
+    "resort": "hakuba-cortina",
+    "kind": "zone",
+    "name": "No. 5 skier's left",
+    "note": "About 200 m vert. Traverse out to a saddle; hard on a board.",
+    "anchor": "fixed coordinates",
+    "ele": 1342,
+    "area": "hakuba-north"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.8749,
+     36.7776
+    ]
+   },
+   "properties": {
+    "id": "norikura-10-trees",
+    "resort": "hakuba-norikura",
+    "kind": "zone",
+    "name": "Trees skier's right of No. 10",
+    "note": "In-bounds trees skier's right of the No. 10 lift.",
+    "anchor": "fixed coordinates",
+    "ele": 1292,
+    "area": "hakuba-north"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.874,
+     36.776
+    ]
+   },
+   "properties": {
+    "id": "norikura-sunny",
+    "resort": "hakuba-norikura",
+    "kind": "info",
+    "name": "Sunny aspects",
+    "note": "Sunny aspects often closed by patrol; signage is poor.",
+    "anchor": "fixed coordinates",
+    "ele": 1191,
+    "area": "hakuba-north"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.8265,
+     36.667
+    ]
+   },
+   "properties": {
+    "id": "goryu-cosmo",
+    "resort": "goryu",
+    "kind": "zone",
+    "name": "Off Cosmo Four",
+    "note": "Tolerated off-piste.",
+    "anchor": "fixed coordinates",
+    "ele": 1116,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.83,
+     36.672
+    ]
+   },
+   "properties": {
+    "id": "goryu-47-nogo",
+    "resort": "goryu",
+    "kind": "nogo",
+    "name": "No skiing between Iimori and 47 (estimate)",
+    "note": "Passes revoked.",
+    "anchor": "fixed coordinates",
+    "ele": 928,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.8393,
+     36.73
+    ]
+   },
+   "properties": {
+    "id": "iwatake-offpiste",
+    "resort": "iwatake",
+    "kind": "info",
+    "name": "Off-piste rule",
+    "note": "Off-piste outside the marked powder areas is banned; no backcountry.",
+    "anchor": "fixed coordinates",
+    "ele": 1279,
+    "area": "hakuba-north"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     138.124,
+     36.867
+    ]
+   },
+   "properties": {
+    "id": "sugi-kids",
+    "resort": "suginohara",
+    "kind": "info",
+    "name": "Kids ski free",
+    "note": "Kids 12 and under ski free.",
+    "anchor": "fixed coordinates",
+    "ele": 1464,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     138.1475,
+     36.9894
+    ]
+   },
+   "properties": {
+    "id": "arai-kokenashi",
+    "resort": "lotte-arai",
+    "kind": "info",
+    "name": "Kokenashi green",
+    "note": "Green from the gondola mid-station is narrow and busy.",
+    "anchor": "fixed coordinates",
+    "ele": 1015,
+    "area": "lotte-arai"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     138.2787,
+     36.8535
+    ]
+   },
+   "properties": {
+    "id": "madarao-11",
+    "resort": "madarao",
+    "kind": "info",
+    "name": "Below chair 11",
+    "note": "Don't drop below chair 11 to the car park: long walk back.",
+    "anchor": "fixed coordinates",
+    "ele": 944,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     138.27,
+     36.847
+    ]
+   },
+   "properties": {
+    "id": "madarao-traverse",
+    "resort": "madarao",
+    "kind": "info",
+    "name": "Traverse to Tangram",
+    "note": "Flat traverse between Madarao and Tangram: hard on a board unless No. 13 runs.",
+    "anchor": "fixed coordinates",
+    "ele": 1161,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     138.2707,
+     36.8438
+    ]
+   },
+   "properties": {
+    "id": "tangram-top",
+    "resort": "tangram",
+    "kind": "info",
+    "name": "Top lift",
+    "note": "Top lift slow to open, often about 10 am. Gives access to Powder Wave II.",
+    "anchor": "fixed coordinates",
+    "ele": 1310,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     138.266,
+     36.849
+    ]
+   },
+   "properties": {
+    "id": "tangram-trees",
+    "resort": "tangram",
+    "kind": "info",
+    "name": "Tree rule",
+    "note": "Black run often closed. Trees outside the designated zones are not permitted.",
+    "anchor": "fixed coordinates",
+    "ele": 926,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.2819191,
+       36.8506996
+      ],
+      [
+       138.2815654,
+       36.8504491
+      ],
+      [
+       138.2805206,
+       36.8484744
+      ],
+      [
+       138.2805084,
+       36.8482174
+      ],
+      [
+       138.2803092,
+       36.8477555
+      ],
+      [
+       138.2804596,
+       36.8473358
+      ],
+      [
+       138.2800409,
+       36.8468543
+      ],
+      [
+       138.2793602,
+       36.8470067
+      ],
+      [
+       138.2792592,
+       36.847595
+      ],
+      [
+       138.2793196,
+       36.8480803
+      ],
+      [
+       138.2792069,
+       36.8486672
+      ],
+      [
+       138.2791837,
+       36.8490084
+      ],
+      [
+       138.2794184,
+       36.8494369
+      ],
+      [
+       138.2795824,
+       36.8498196
+      ],
+      [
+       138.2798858,
+       36.850355
+      ],
+      [
+       138.2802334,
+       36.8503618
+      ],
+      [
+       138.2806602,
+       36.850577
+      ],
+      [
+       138.2811955,
+       36.8506443
+      ],
+      [
+       138.2814313,
+       36.8507647
+      ],
+      [
+       138.2821183,
+       36.8509924
+      ],
+      [
+       138.2819191,
+       36.8506996
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "madarao-kamoshika",
+    "resort": "madarao",
+    "kind": "zone",
+    "name": "Kamoshika Family Adventure",
+    "note": "Official Family Adventure tree course: wide, open trees, good for intermediates.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.275781,
+       36.8485517
+      ],
+      [
+       138.2760005,
+       36.8488358
+      ],
+      [
+       138.2760705,
+       36.8491123
+      ],
+      [
+       138.2762106,
+       36.8492394
+      ],
+      [
+       138.2763181,
+       36.8498747
+      ],
+      [
+       138.2770726,
+       36.8503936
+      ],
+      [
+       138.2771804,
+       36.8502456
+      ],
+      [
+       138.2772205,
+       36.8502629
+      ],
+      [
+       138.2771403,
+       36.8504108
+      ],
+      [
+       138.277433,
+       36.8505933
+      ],
+      [
+       138.2775205,
+       36.8504475
+      ],
+      [
+       138.2772519,
+       36.8493691
+      ],
+      [
+       138.2766206,
+       36.8488562
+      ],
+      [
+       138.2765881,
+       36.8487895
+      ],
+      [
+       138.2763695,
+       36.8486557
+      ],
+      [
+       138.2757582,
+       36.8484708
+      ],
+      [
+       138.275781,
+       36.8485517
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "madarao-bear",
+    "resort": "madarao",
+    "kind": "zone",
+    "name": "Bear Family Adventure",
+    "note": "Official Family Adventure tree course: wide, open trees, good for intermediates.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.2815953,
+       36.8466536
+      ],
+      [
+       138.2823074,
+       36.8474775
+      ],
+      [
+       138.2828925,
+       36.8475802
+      ],
+      [
+       138.2831846,
+       36.8477473
+      ],
+      [
+       138.2834797,
+       36.8474234
+      ],
+      [
+       138.2839245,
+       36.8475092
+      ],
+      [
+       138.2840724,
+       36.8479431
+      ],
+      [
+       138.2844452,
+       36.8481355
+      ],
+      [
+       138.2845161,
+       36.848419
+      ],
+      [
+       138.2845869,
+       36.848493
+      ],
+      [
+       138.2846116,
+       36.8486014
+      ],
+      [
+       138.2846979,
+       36.8485866
+      ],
+      [
+       138.2847225,
+       36.8483647
+      ],
+      [
+       138.284473,
+       36.8478938
+      ],
+      [
+       138.2841279,
+       36.8474771
+      ],
+      [
+       138.2838321,
+       36.8471813
+      ],
+      [
+       138.28284,
+       36.8466142
+      ],
+      [
+       138.2826089,
+       36.8466216
+      ],
+      [
+       138.2813857,
+       36.8460422
+      ],
+      [
+       138.2809944,
+       36.8459534
+      ],
+      [
+       138.2815953,
+       36.8466536
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "madarao-rabbit",
+    "resort": "madarao",
+    "kind": "zone",
+    "name": "Rabbit Family Adventure",
+    "note": "Official Family Adventure tree course: wide, open trees, good for intermediates.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.2634375,
+       36.8487371
+      ],
+      [
+       138.2636161,
+       36.8493387
+      ],
+      [
+       138.2638426,
+       36.8495627
+      ],
+      [
+       138.2639348,
+       36.8492049
+      ],
+      [
+       138.2644534,
+       36.8473965
+      ],
+      [
+       138.264446,
+       36.8471771
+      ],
+      [
+       138.2642904,
+       36.8471474
+      ],
+      [
+       138.2640792,
+       36.847183
+      ],
+      [
+       138.2638088,
+       36.8473638
+      ],
+      [
+       138.2635124,
+       36.8475892
+      ],
+      [
+       138.2634087,
+       36.8477552
+      ],
+      [
+       138.2634375,
+       36.8487371
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "tangram-budosawa",
+    "resort": "tangram",
+    "kind": "zone",
+    "name": "Budosawa trees",
+    "note": "Designated tree zone on the Tangram side. Other trees at Tangram are not permitted.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.2626899,
+       36.848944
+      ],
+      [
+       138.2624936,
+       36.8490211
+      ],
+      [
+       138.2627418,
+       36.8494807
+      ],
+      [
+       138.2627788,
+       36.8497238
+      ],
+      [
+       138.2629381,
+       36.8499817
+      ],
+      [
+       138.2631234,
+       36.8501507
+      ],
+      [
+       138.2631678,
+       36.850379
+      ],
+      [
+       138.263342,
+       36.8504946
+      ],
+      [
+       138.2634791,
+       36.8503938
+      ],
+      [
+       138.2635346,
+       36.8503493
+      ],
+      [
+       138.2633982,
+       36.8499882
+      ],
+      [
+       138.2632164,
+       36.8494582
+      ],
+      [
+       138.2629456,
+       36.8490093
+      ],
+      [
+       138.2626899,
+       36.848944
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "tangram-budodani",
+    "resort": "tangram",
+    "kind": "zone",
+    "name": "Budodani trees",
+    "note": "Designated tree zone on the Tangram side. Other trees at Tangram are not permitted.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "madarao-tangram"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.87289,
+       36.77391
+      ],
+      [
+       137.87276,
+       36.77377
+      ],
+      [
+       137.87236,
+       36.77403
+      ],
+      [
+       137.87227,
+       36.77426
+      ],
+      [
+       137.87235,
+       36.77446
+      ],
+      [
+       137.87346,
+       36.77497
+      ],
+      [
+       137.87402,
+       36.77533
+      ],
+      [
+       137.87428,
+       36.77561
+      ],
+      [
+       137.87484,
+       36.77649
+      ],
+      [
+       137.87499,
+       36.77705
+      ],
+      [
+       137.875,
+       36.77744
+      ],
+      [
+       137.8759,
+       36.77742
+      ],
+      [
+       137.87588,
+       36.77696
+      ],
+      [
+       137.8757,
+       36.77628
+      ],
+      [
+       137.87545,
+       36.7758
+      ],
+      [
+       137.87501,
+       36.7752
+      ],
+      [
+       137.87465,
+       36.77482
+      ],
+      [
+       137.874,
+       36.77439
+      ],
+      [
+       137.87323,
+       36.77402
+      ],
+      [
+       137.87289,
+       36.77391
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "norikura-skyview",
+    "resort": "hakuba-norikura",
+    "kind": "zone",
+    "name": "Sky View slope",
+    "note": "Black run, up to about 38°, beside the No. 10 lift.",
+    "estimate": false,
+    "confidence": "medium",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "hakuba-north"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.11648,
+       36.87602
+      ],
+      [
+       138.11673,
+       36.87555
+      ],
+      [
+       138.11682,
+       36.87523
+      ],
+      [
+       138.11687,
+       36.87404
+      ],
+      [
+       138.11732,
+       36.87315
+      ],
+      [
+       138.11797,
+       36.87155
+      ],
+      [
+       138.11848,
+       36.87083
+      ],
+      [
+       138.11893,
+       36.87047
+      ],
+      [
+       138.12129,
+       36.8694
+      ],
+      [
+       138.12084,
+       36.86877
+      ],
+      [
+       138.11837,
+       36.8699
+      ],
+      [
+       138.11778,
+       36.87037
+      ],
+      [
+       138.11717,
+       36.87123
+      ],
+      [
+       138.11649,
+       36.87288
+      ],
+      [
+       138.11623,
+       36.8733
+      ],
+      [
+       138.11599,
+       36.87388
+      ],
+      [
+       138.11587,
+       36.87534
+      ],
+      [
+       138.11517,
+       36.87638
+      ],
+      [
+       138.11594,
+       36.87675
+      ],
+      [
+       138.11648,
+       36.87602
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "sugi-super-giant",
+    "resort": "suginohara",
+    "kind": "zone",
+    "name": "Super Giant (powder zone)",
+    "note": "Ungroomed black off the top lift, one of two 800 m powder zones on the resort map.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.11624,
+       36.87696
+      ],
+      [
+       138.11694,
+       36.87688
+      ],
+      [
+       138.11783,
+       36.87664
+      ],
+      [
+       138.11814,
+       36.87648
+      ],
+      [
+       138.11824,
+       36.87624
+      ],
+      [
+       138.11807,
+       36.87551
+      ],
+      [
+       138.11807,
+       36.87517
+      ],
+      [
+       138.11818,
+       36.87485
+      ],
+      [
+       138.1183,
+       36.87469
+      ],
+      [
+       138.11863,
+       36.87447
+      ],
+      [
+       138.11961,
+       36.87405
+      ],
+      [
+       138.12055,
+       36.87348
+      ],
+      [
+       138.12197,
+       36.87208
+      ],
+      [
+       138.12239,
+       36.87181
+      ],
+      [
+       138.12258,
+       36.87161
+      ],
+      [
+       138.12321,
+       36.87078
+      ],
+      [
+       138.12363,
+       36.86949
+      ],
+      [
+       138.12381,
+       36.86849
+      ],
+      [
+       138.12424,
+       36.86768
+      ],
+      [
+       138.12423,
+       36.86721
+      ],
+      [
+       138.12406,
+       36.8669
+      ],
+      [
+       138.12325,
+       36.86721
+      ],
+      [
+       138.12335,
+       36.86754
+      ],
+      [
+       138.12293,
+       36.8683
+      ],
+      [
+       138.12275,
+       36.86933
+      ],
+      [
+       138.12246,
+       36.87026
+      ],
+      [
+       138.12238,
+       36.8705
+      ],
+      [
+       138.12183,
+       36.87122
+      ],
+      [
+       138.1213,
+       36.87159
+      ],
+      [
+       138.11992,
+       36.87296
+      ],
+      [
+       138.11913,
+       36.87344
+      ],
+      [
+       138.11813,
+       36.87387
+      ],
+      [
+       138.11761,
+       36.87422
+      ],
+      [
+       138.11734,
+       36.87457
+      ],
+      [
+       138.11717,
+       36.87506
+      ],
+      [
+       138.11717,
+       36.87558
+      ],
+      [
+       138.11728,
+       36.87603
+      ],
+      [
+       138.11624,
+       36.87624
+      ],
+      [
+       138.11572,
+       36.87622
+      ],
+      [
+       138.11568,
+       36.87694
+      ],
+      [
+       138.11624,
+       36.87696
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "sugi-super-mogul",
+    "resort": "suginohara",
+    "kind": "zone",
+    "name": "Super Mogul (powder zone)",
+    "note": "Ungroomed black off the top lift, one of two 800 m powder zones on the resort map. Patrol tolerates the trees just skier's left.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.13717,
+       36.87932
+      ],
+      [
+       138.13831,
+       36.87932
+      ],
+      [
+       138.13849,
+       36.87922
+      ],
+      [
+       138.13895,
+       36.87877
+      ],
+      [
+       138.13942,
+       36.87853
+      ],
+      [
+       138.13978,
+       36.87854
+      ],
+      [
+       138.14028,
+       36.87845
+      ],
+      [
+       138.14087,
+       36.87812
+      ],
+      [
+       138.14119,
+       36.87782
+      ],
+      [
+       138.14032,
+       36.87725
+      ],
+      [
+       138.14012,
+       36.87745
+      ],
+      [
+       138.13983,
+       36.87761
+      ],
+      [
+       138.13921,
+       36.87762
+      ],
+      [
+       138.13901,
+       36.87766
+      ],
+      [
+       138.13821,
+       36.87808
+      ],
+      [
+       138.1379,
+       36.87838
+      ],
+      [
+       138.13737,
+       36.87842
+      ],
+      [
+       138.13686,
+       36.87839
+      ],
+      [
+       138.13659,
+       36.87845
+      ],
+      [
+       138.13624,
+       36.87873
+      ],
+      [
+       138.13606,
+       36.87913
+      ],
+      [
+       138.13605,
+       36.8795
+      ],
+      [
+       138.13624,
+       36.87987
+      ],
+      [
+       138.13727,
+       36.87951
+      ],
+      [
+       138.13717,
+       36.87932
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "ikeno-self-resp",
+    "resort": "ikenotaira",
+    "kind": "zone",
+    "name": "Self-responsibility area (No. 16)",
+    "note": "Ungroomed, no lift: hike up from the top lift. Resort requires an avalanche kit.",
+    "estimate": false,
+    "confidence": "medium",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.15675,
+       36.89672
+      ],
+      [
+       138.15736,
+       36.89686
+      ],
+      [
+       138.15831,
+       36.89691
+      ],
+      [
+       138.15953,
+       36.89679
+      ],
+      [
+       138.15942,
+       36.89607
+      ],
+      [
+       138.15832,
+       36.89618
+      ],
+      [
+       138.1575,
+       36.89614
+      ],
+      [
+       138.15722,
+       36.8961
+      ],
+      [
+       138.15696,
+       36.89594
+      ],
+      [
+       138.1564,
+       36.8965
+      ],
+      [
+       138.15675,
+       36.89672
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "akakura-onsen-mogul",
+    "resort": "akakura-onsen",
+    "kind": "zone",
+    "name": "Mogul Challenge (ungroomed black)",
+    "note": "Steep black up to about 38° by the No. 5 lift, left ungroomed. Resort map: no skiing off the courses.",
+    "estimate": false,
+    "confidence": "medium",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.14065,
+       36.89284
+      ],
+      [
+       138.14051,
+       36.89328
+      ],
+      [
+       138.14061,
+       36.89349
+      ],
+      [
+       138.14095,
+       36.89372
+      ],
+      [
+       138.14117,
+       36.89378
+      ],
+      [
+       138.14216,
+       36.89379
+      ],
+      [
+       138.1432,
+       36.8935
+      ],
+      [
+       138.14395,
+       36.89352
+      ],
+      [
+       138.14467,
+       36.89362
+      ],
+      [
+       138.14515,
+       36.8936
+      ],
+      [
+       138.14556,
+       36.89345
+      ],
+      [
+       138.14586,
+       36.89328
+      ],
+      [
+       138.14662,
+       36.89304
+      ],
+      [
+       138.14721,
+       36.89294
+      ],
+      [
+       138.14782,
+       36.89266
+      ],
+      [
+       138.15018,
+       36.89226
+      ],
+      [
+       138.14999,
+       36.89224
+      ],
+      [
+       138.15041,
+       36.89143
+      ],
+      [
+       138.15,
+       36.89137
+      ],
+      [
+       138.14745,
+       36.8918
+      ],
+      [
+       138.14679,
+       36.89209
+      ],
+      [
+       138.14628,
+       36.89217
+      ],
+      [
+       138.14536,
+       36.89245
+      ],
+      [
+       138.14489,
+       36.89271
+      ],
+      [
+       138.14401,
+       36.89262
+      ],
+      [
+       138.14313,
+       36.8926
+      ],
+      [
+       138.1427,
+       36.89266
+      ],
+      [
+       138.14194,
+       36.8929
+      ],
+      [
+       138.1414,
+       36.89286
+      ],
+      [
+       138.14148,
+       36.89311
+      ],
+      [
+       138.14065,
+       36.89284
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "kanko-hotel-a",
+    "resort": "akakura-kanko",
+    "kind": "zone",
+    "name": "Hotel A ungroomed zone",
+    "note": "Ungroomed zone beside Hotel A course. Closes in poor conditions. Trees under and beside lifts are closed.",
+    "estimate": false,
+    "confidence": "medium",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.14883,
+       36.8942
+      ],
+      [
+       138.14948,
+       36.89446
+      ],
+      [
+       138.15034,
+       36.89441
+      ],
+      [
+       138.15091,
+       36.89444
+      ],
+      [
+       138.15177,
+       36.89512
+      ],
+      [
+       138.15274,
+       36.89555
+      ],
+      [
+       138.15364,
+       36.89568
+      ],
+      [
+       138.15543,
+       36.89563
+      ],
+      [
+       138.15591,
+       36.89554
+      ],
+      [
+       138.15832,
+       36.8947
+      ],
+      [
+       138.15931,
+       36.89416
+      ],
+      [
+       138.16027,
+       36.89345
+      ],
+      [
+       138.16054,
+       36.89331
+      ],
+      [
+       138.15995,
+       36.89255
+      ],
+      [
+       138.15955,
+       36.89276
+      ],
+      [
+       138.15864,
+       36.89343
+      ],
+      [
+       138.15778,
+       36.89391
+      ],
+      [
+       138.1553,
+       36.89473
+      ],
+      [
+       138.1537,
+       36.89477
+      ],
+      [
+       138.1531,
+       36.89468
+      ],
+      [
+       138.15245,
+       36.89439
+      ],
+      [
+       138.15173,
+       36.89379
+      ],
+      [
+       138.15135,
+       36.89359
+      ],
+      [
+       138.15113,
+       36.89354
+      ],
+      [
+       138.15032,
+       36.89351
+      ],
+      [
+       138.14962,
+       36.89355
+      ],
+      [
+       138.14954,
+       36.8935
+      ],
+      [
+       138.14883,
+       36.8942
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "kanko-champion-a",
+    "resort": "akakura-kanko",
+    "kind": "zone",
+    "name": "Champion A ungroomed zone",
+    "note": "Ungroomed zone beside Champion A course. Closes in poor conditions. Trees under and beside lifts are closed.",
+    "estimate": false,
+    "confidence": "medium",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.14886,
+       36.89127
+      ],
+      [
+       138.15197,
+       36.89019
+      ],
+      [
+       138.15169,
+       36.89021
+      ],
+      [
+       138.15097,
+       36.89022
+      ],
+      [
+       138.14947,
+       36.8903
+      ],
+      [
+       138.14859,
+       36.8904
+      ],
+      [
+       138.14761,
+       36.89047
+      ],
+      [
+       138.14692,
+       36.89057
+      ],
+      [
+       138.14618,
+       36.89073
+      ],
+      [
+       138.14478,
+       36.89082
+      ],
+      [
+       138.14436,
+       36.89082
+      ],
+      [
+       138.14379,
+       36.89089
+      ],
+      [
+       138.14367,
+       36.89095
+      ],
+      [
+       138.14322,
+       36.89112
+      ],
+      [
+       138.14291,
+       36.89124
+      ],
+      [
+       138.14265,
+       36.89132
+      ],
+      [
+       138.14126,
+       36.89154
+      ],
+      [
+       138.14114,
+       36.89159
+      ],
+      [
+       138.14107,
+       36.89169
+      ],
+      [
+       138.14085,
+       36.89208
+      ],
+      [
+       138.14083,
+       36.89219
+      ],
+      [
+       138.14089,
+       36.89241
+      ],
+      [
+       138.14105,
+       36.8926
+      ],
+      [
+       138.14109,
+       36.8927
+      ],
+      [
+       138.14117,
+       36.89301
+      ],
+      [
+       138.14145,
+       36.89294
+      ],
+      [
+       138.14288,
+       36.89262
+      ],
+      [
+       138.14374,
+       36.89243
+      ],
+      [
+       138.14444,
+       36.89227
+      ],
+      [
+       138.14515,
+       36.89211
+      ],
+      [
+       138.14619,
+       36.89187
+      ],
+      [
+       138.14671,
+       36.89175
+      ],
+      [
+       138.14754,
+       36.89156
+      ],
+      [
+       138.14822,
+       36.89141
+      ],
+      [
+       138.14886,
+       36.89127
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "kanko-closed-5-c",
+    "resort": "akakura-kanko",
+    "kind": "nogo",
+    "name": "Closed: between Hotel lift 5 and Hotel C",
+    "note": "Resort closed area: forest and valley between Hotel lift No. 5 and Hotel C course. Patrol takes passes.",
+    "estimate": false,
+    "confidence": "medium-high",
+    "anchor": "an outline traced from OpenStreetMap runs",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.811,
+       36.699
+      ],
+      [
+       137.814,
+       36.699
+      ],
+      [
+       137.814,
+       36.7006
+      ],
+      [
+       137.811,
+       36.7006
+      ],
+      [
+       137.811,
+       36.699
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "happo-sodeguro",
+    "resort": "happo-one",
+    "kind": "zone",
+    "name": "Sodeguro trees (new 2026-27)",
+    "note": "Official tree zone, intermediate to advanced, between the Alpen/Usagidaira area and Kurobishi. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.8275,
+       36.7087
+      ],
+      [
+       137.8315,
+       36.7087
+      ],
+      [
+       137.8315,
+       36.71
+      ],
+      [
+       137.8275,
+       36.71
+      ],
+      [
+       137.8275,
+       36.7087
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "happo-sakka-trees",
+    "resort": "happo-one",
+    "kind": "zone",
+    "name": "Sakka Tree Adventure",
+    "note": "Official easier tree course near Sakka. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.819,
+       36.659
+      ],
+      [
+       137.8265,
+       36.659
+      ],
+      [
+       137.8265,
+       36.6611
+      ],
+      [
+       137.819,
+       36.6611
+      ],
+      [
+       137.819,
+       36.659
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "goryu-kamishiro",
+    "resort": "goryu",
+    "kind": "zone",
+    "name": "Kamishiro tree area",
+    "note": "Resort map tree area, open subject to conditions, between the Champion Expert run and the boundary, above Toomi. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.816,
+       36.6705
+      ],
+      [
+       137.819,
+       36.6705
+      ],
+      [
+       137.819,
+       36.6725
+      ],
+      [
+       137.816,
+       36.6725
+      ],
+      [
+       137.816,
+       36.6705
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "h47-trz-upper",
+    "resort": "hakuba-47",
+    "kind": "zone",
+    "name": "Tree Riding Zone (upper)",
+    "note": "Members-only per the 2026-27 resort map; register first. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.818,
+       36.6735
+      ],
+      [
+       137.821,
+       36.6735
+      ],
+      [
+       137.821,
+       36.676
+      ],
+      [
+       137.818,
+       36.676
+      ],
+      [
+       137.818,
+       36.6735
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "h47-trz-lower",
+    "resort": "hakuba-47",
+    "kind": "zone",
+    "name": "Tree Riding Zone (lower)",
+    "note": "Members-only per the 2026-27 resort map; register first. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.83933,
+       36.72865
+      ],
+      [
+       137.83767,
+       36.72222
+      ],
+      [
+       137.83657,
+       36.72241
+      ],
+      [
+       137.83823,
+       36.72883
+      ],
+      [
+       137.83933,
+       36.72865
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "iwatake-five-side",
+    "resort": "iwatake",
+    "kind": "zone",
+    "name": "Five Side Powder Zone",
+    "note": "Official powder area along the 5 Sen South lift. Off-piste elsewhere at Iwatake is banned. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low-medium",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.83193,
+       36.7324
+      ],
+      [
+       137.83198,
+       36.73213
+      ],
+      [
+       137.83232,
+       36.73191
+      ],
+      [
+       137.83372,
+       36.73129
+      ],
+      [
+       137.83418,
+       36.73099
+      ],
+      [
+       137.83474,
+       36.73048
+      ],
+      [
+       137.83525,
+       36.72978
+      ],
+      [
+       137.83638,
+       36.72895
+      ],
+      [
+       137.83678,
+       36.72884
+      ],
+      [
+       137.83788,
+       36.72889
+      ],
+      [
+       137.8381,
+       36.72902
+      ],
+      [
+       137.83831,
+       36.72936
+      ],
+      [
+       137.83961,
+       36.72884
+      ],
+      [
+       137.83934,
+       36.7284
+      ],
+      [
+       137.83907,
+       36.72814
+      ],
+      [
+       137.83862,
+       36.72788
+      ],
+      [
+       137.83824,
+       36.72775
+      ],
+      [
+       137.8377,
+       36.72768
+      ],
+      [
+       137.83647,
+       36.72769
+      ],
+      [
+       137.83557,
+       36.72797
+      ],
+      [
+       137.83415,
+       36.729
+      ],
+      [
+       137.83355,
+       36.72979
+      ],
+      [
+       137.83317,
+       36.73014
+      ],
+      [
+       137.8315,
+       36.73094
+      ],
+      [
+       137.83079,
+       36.73146
+      ],
+      [
+       137.8306,
+       36.73175
+      ],
+      [
+       137.83049,
+       36.73223
+      ],
+      [
+       137.83193,
+       36.7324
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "iwatake-back-bowl",
+    "resort": "iwatake",
+    "kind": "zone",
+    "name": "Iwatake Back Bowl",
+    "note": "Official powder area at the top of the View lifts. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.844,
+       36.7265
+      ],
+      [
+       137.85,
+       36.7265
+      ],
+      [
+       137.85,
+       36.7285
+      ],
+      [
+       137.844,
+       36.7285
+      ],
+      [
+       137.844,
+       36.7265
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "iwatake-hikage",
+    "resort": "iwatake",
+    "kind": "zone",
+    "name": "Hikage Powder Zone",
+    "note": "Official powder area along the Hikage course, between the Sawa lift and the gondola. Weakest of the outlines.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-central"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.1525,
+       36.9068
+      ],
+      [
+       138.157,
+       36.9068
+      ],
+      [
+       138.157,
+       36.9086
+      ],
+      [
+       138.1525,
+       36.9086
+      ],
+      [
+       138.1525,
+       36.9068
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "seki-left",
+    "resort": "seki-onsen",
+    "kind": "zone",
+    "name": "Skier's left of the upper lift",
+    "note": "Bowls, chutes and cliffs. Open boundary, not managed like the courses: treat as backcountry. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.1535,
+       36.904
+      ],
+      [
+       138.158,
+       36.904
+      ],
+      [
+       138.158,
+       36.9056
+      ],
+      [
+       138.1535,
+       36.9056
+      ],
+      [
+       138.1535,
+       36.904
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "seki-right",
+    "resort": "seki-onsen",
+    "kind": "zone",
+    "name": "Skier's right trees",
+    "note": "Steep spaced trees, easier route back to the bottom lift. Treat as backcountry. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       138.159,
+       36.9045
+      ],
+      [
+       138.162,
+       36.9045
+      ],
+      [
+       138.162,
+       36.906
+      ],
+      [
+       138.159,
+       36.906
+      ],
+      [
+       138.159,
+       36.9045
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "seki-taube",
+    "resort": "seki-onsen",
+    "kind": "zone",
+    "name": "Below Restaurant Taube",
+    "note": "Steep lines down to the road near the car park. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "myoko-kogen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       137.87699,
+       36.78206
+      ],
+      [
+       137.87035,
+       36.78302
+      ],
+      [
+       137.87065,
+       36.78436
+      ],
+      [
+       137.87729,
+       36.78339
+      ],
+      [
+       137.87699,
+       36.78206
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "cortina-4-left",
+    "resort": "hakuba-cortina",
+    "kind": "zone",
+    "name": "South-facing trees skier's left of No. 4",
+    "note": "Self-responsibility trees. Sunny aspect, so it crusts over soon after a storm. Outline is an estimate.",
+    "estimate": true,
+    "confidence": "low-medium",
+    "anchor": "an outline read off the resort trail map, may be 100 to 300 m off",
+    "ele": null,
+    "area": "hakuba-north"
    }
   }
  ]

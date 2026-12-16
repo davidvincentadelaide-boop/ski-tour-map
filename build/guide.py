@@ -15,6 +15,7 @@ import build as B  # noqa: E402
 from shapely.geometry import Point, shape  # noqa: E402
 
 SRC = os.path.join(B.ROOT, "build", "guide-points.json")
+ZONES = os.path.join(B.ROOT, "build", "guide-zones.geojson")   # outlined zones (polygons), added as they are
 DST = os.path.join(B.OUT, "guide.json")
 
 
@@ -77,10 +78,25 @@ def main():
                                      "note": p["note"], "anchor": how, "ele": None if ele is None else round(ele),
                                      "area": inside[0] if inside else None}})
         print(f"{p['id']:22} {lat:.5f},{lon:.5f} {'' if ele is None else round(ele)} m  {inside or 'OUTSIDE'}  <- {how}")
+    # Outlined zones: low / low-medium confidence = read off trail maps (drawn dashed, "(estimate)"); else traced from OSM.
+    nz = 0
+    if os.path.exists(ZONES):
+        for z in json.load(open(ZONES))["features"]:
+            q = z["properties"]; g = shape(z["geometry"]); c = g.representative_point()
+            est = q.get("confidence", "low") in ("low", "low-medium")
+            inside = [a for a, poly in areas.items() if poly.contains(g)]
+            if not inside: outside.append(q["id"])
+            feats.append({"type": "Feature", "geometry": z["geometry"],
+                          "properties": {"id": q["id"], "resort": q["resort"], "kind": q["kind"], "name": q["name"], "note": q["note"],
+                                         "estimate": est, "confidence": q.get("confidence"),
+                                         "anchor": "an outline read off the resort trail map, may be 100 to 300 m off" if est else "an outline traced from OpenStreetMap runs",
+                                         "ele": None, "area": q.get("area") if q.get("area") in inside else (inside[0] if inside else None)}})
+            nz += 1
+            print(f"{q['id']:22} zone {c.y:.5f},{c.x:.5f}  {q.get('confidence')}  {inside or 'OUTSIDE'}")
     json.dump({"type": "FeatureCollection", "source": cfg["source"], "note": cfg["note"],
                "not_placed": cfg["not_placed"], "features": feats},
               open(DST, "w"), ensure_ascii=False, indent=1)
-    print(f"\n{len(feats)} points -> {os.path.relpath(DST, B.ROOT)}; outside every download area: {outside or 'none'}")
+    print(f"\n{len(feats) - nz} points and {nz} zones -> {os.path.relpath(DST, B.ROOT)}; outside every download area: {outside or 'none'}")
 
 
 if __name__ == "__main__":

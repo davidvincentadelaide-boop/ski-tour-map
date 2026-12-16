@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261216051328';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261216081807';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -62,7 +62,7 @@ let showOsm = LS.getItem('osm') !== '0';
 let showGuide = LS.getItem('guide') === '1';
 // On by default, for existing installs too, unless the user has switched it off themselves ('skiareaUser').
 let showSkiArea = LS.getItem('skiareaUser') ? LS.getItem('skiarea') === '1' : true;
-const GUIDE_LAYERS = ['guide-pt', 'guide-label', 'guide-gate'];
+const GUIDE_LAYERS = ['guide-zone-fill', 'guide-zone-line', 'guide-zone-dash', 'guide-zone-label', 'guide-pt', 'guide-label', 'guide-gate'];
 const SKIAREA_LAYERS = ['skiarea-casing', 'skiarea-line'];
 const ROAD_NAME = /林道|迂回路|ロード|\b[Rr]oad\b|\b[Tt]raverse\b|\b[Cc]onnection\b/;
 const LIFT_COLOR = '#ffd60a';
@@ -158,16 +158,28 @@ function buildStyle() {
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 13, 12, 18, 15, 20, 17], 'symbol-spacing': 400, 'text-max-angle': 30, 'text-keep-upright': true, 'text-offset': [0, -1] },
         paint: { 'text-color': '#1a1206', 'text-halo-color': '#ffe14d', 'text-halo-width': 2.4 } },
-      { id: 'guide-pt', type: 'circle', source: 'guide', minzoom: 12, filter: ['!=', ['get', 'kind'], 'gate'],
+      // outlined zones: outline only, with a very faint fill (so the slope overlay stays readable) that makes the inside tappable;
+      // solid = traced from OSM runs, dashed + "(estimate)" = read off a trail map
+      { id: 'guide-zone-fill', type: 'fill', source: 'guide', minzoom: 12, filter: ['==', ['geometry-type'], 'Polygon'],
+        paint: { 'fill-color': GUIDE_COLOR, 'fill-opacity': 0.06 } },
+      { id: 'guide-zone-line', type: 'line', source: 'guide', minzoom: 12, filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['get', 'estimate']]],
+        layout: { 'line-join': 'round' }, paint: { 'line-color': GUIDE_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.2, 16, 2.4] } },
+      { id: 'guide-zone-dash', type: 'line', source: 'guide', minzoom: 12, filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['get', 'estimate']],
+        layout: { 'line-join': 'round' }, paint: { 'line-color': GUIDE_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.2, 16, 2.4], 'line-dasharray': [2.5, 1.8] } },
+      { id: 'guide-zone-label', type: 'symbol', source: 'guide', minzoom: 14, filter: ['==', ['geometry-type'], 'Polygon'],
+        layout: { 'text-field': ['concat', ['match', ['get', 'kind'], 'nogo', 'NO-GO: ', ''], ['get', 'name'], ['case', ['get', 'estimate'], ' (estimate)', '']],
+          'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 18, 14], 'text-max-width': 10, 'text-optional': true },
+        paint: { 'text-color': GUIDE_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
+      { id: 'guide-pt', type: 'circle', source: 'guide', minzoom: 12, filter: ['all', ['==', ['geometry-type'], 'Point'], ['!=', ['get', 'kind'], 'gate']],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 7], 'circle-color': GUIDE_COLOR,
           'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
-      { id: 'guide-label', type: 'symbol', source: 'guide', minzoom: 13, filter: ['!=', ['get', 'kind'], 'gate'],
+      { id: 'guide-label', type: 'symbol', source: 'guide', minzoom: 13, filter: ['all', ['==', ['geometry-type'], 'Point'], ['!=', ['get', 'kind'], 'gate']],
         layout: { 'text-field': ['concat', ['match', ['get', 'kind'], 'gate', 'GATE: ', 'nogo', 'NO-GO: ', ''], ['get', 'name']],
           'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 18, 14],
           'text-anchor': 'left', 'text-offset': [0.9, 0], 'text-max-width': 12, 'text-optional': true },
         paint: { 'text-color': GUIDE_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 2 } },
       // gates: a distinct gate sign, shown from zoom 11 and placed ahead of other labels
-      { id: 'guide-gate', type: 'symbol', source: 'guide', minzoom: 11, filter: ['==', ['get', 'kind'], 'gate'],
+      { id: 'guide-gate', type: 'symbol', source: 'guide', minzoom: 11, filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', 'kind'], 'gate']],
         layout: { 'icon-image': 'gate-ic', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.75, 15, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
           'text-field': ['concat', 'GATE: ', ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 12, 18, 15],
           'text-anchor': 'left', 'text-offset': [1.3, 0], 'text-max-width': 12, 'text-optional': true, 'symbol-sort-key': 0 },
@@ -541,11 +553,11 @@ async function loadGuide() {
   try { const r = await fetch(BASE + 'data/guide.json'); if (r.ok) map.getSource('guide')?.setData(await r.json()); } catch (e) {}
 }
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function showGuideNote(f) {
-  const p = f.properties;
-  new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(f.geometry.coordinates).setHTML(
-    `<div class="gnote"><b>${esc(GUIDE_TAG[p.kind] || '')}: ${esc(p.name)}</b><p>${esc(p.note)}</p>` +
-    `<p class="small">Approximate position (marks ${esc(p.anchor)}). From your guide notes, not official. ` +
+function showGuideNote(f, at) {
+  const p = f.properties, zone = f.geometry.type !== 'Point', est = p.estimate === true || p.estimate === 'true';
+  new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(zone ? at : f.geometry.coordinates).setHTML(
+    `<div class="gnote"><b>${esc(GUIDE_TAG[p.kind] || '')}: ${esc(p.name)}${est ? ' (estimate)' : ''}</b><p>${esc(p.note)}</p>` +
+    `<p class="small">${zone ? 'Approximate outline (' : 'Approximate position (marks '}${esc(p.anchor)}). From your guide notes, not official. ` +
     `Not a safety rating. <a href="guide.html">Guide</a></p></div>`).addTo(map);
 }
 
@@ -1437,8 +1449,11 @@ async function init() {
   map.on('click', (e) => {
     if (draft) { draft.push([e.lngLat.lng, e.lngLat.lat]); setDraft(); return; }
     if (!showGuide) return;
+    // points and gates first (they sit inside zones); otherwise the zone under the finger
     const hit = map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ['guide-pt', 'guide-gate'] });
-    if (hit.length) showGuideNote(hit[0]);
+    if (hit.length) { showGuideNote(hit[0]); return; }
+    const z = map.queryRenderedFeatures(e.point, { layers: ['guide-zone-fill'] });
+    if (z.length) showGuideNote(z[0], e.lngLat);
   });
   map.on('styleimagemissing', (e) => {
     if (e.id !== 'gate-ic' || map.hasImage('gate-ic')) return;

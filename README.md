@@ -167,6 +167,12 @@ not the resort's official grade.
 (Hakuba and Myoko; mainly Powderhounds). `python3 build/guide.py` places each at a named OSM lift
 or run (lift top/bottom picked by GSI elevation; Mt Maeyama at its GSI summit label) and writes
 `app/data/guide.json`. All 25 fall inside the existing download areas, so no area was widened.
+Update 16 Dec 2026 (Powderhounds review): 7 notes fixed, 16 points added (41 in all; new ones at fixed
+coordinates from the review), and 25 **outlined zones** from `build/guide-zones.geojson`, added by
+`guide.py` as polygons. The app draws them as outlines with a 6% fill (slope shading stays readable;
+the fill makes the inside tappable): solid when traced from OSM runs (confidence medium or better),
+dashed with "(estimate)" when read off a trail map (low or low-medium, may be 100 to 300 m off).
+Tapping a point or gate wins over the zone around it. `placed_from` stays in the build file only.
 The **Guide notes** switch in the layers sheet shows them; tap a point for its note. `app/guide.html` is the reference page
 (cached offline). Left out on purpose: condition ladders, "prioritise when" advice, wind and aspect
 tips, trip dates, bases and drive times. The guide has no touring routes with positions, so no

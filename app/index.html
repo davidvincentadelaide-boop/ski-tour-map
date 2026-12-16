@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261216051328">
+<link rel="stylesheet" href="style.css?v=20261216081807">
 </head>
 <body>
 <div id="recbar" hidden aria-hidden="true"></div>
@@ -230,6 +230,7 @@
         <li><b>Battery saver</b> and <b>Dark map</b> (in Layers): GPS every 20 s instead of continuously, and a dimmer map.</li>
         <li><b>SOS</b>: your coordinates in large print, 119 and 110 call buttons, the emergency number for the resort you're in (or your start resort: the patrol where the resort publishes one, otherwise its emergency line or office, with the source), and <i>Text</i> or <i>Copy my position</i>.</li>
         <li><b>Offline</b>: what's stored, how much space it uses, and download or check areas.</li>
+        <li>Guide notes also outline some zones: a solid outline is traced from the resort's runs, a dashed one marked "(estimate)" is read off a trail map and may be 100 to 300 m off. Tap inside an outline for its note.</li>
         <li>Tap a guide point or gate to read its note. Tap the position panel at the bottom left for more detail.</li>
       </ul>
       <h3>Limits</h3>
@@ -279,12 +280,12 @@
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=20261216051328"></script>
+<script src="app.js?v=20261216081807"></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261216051328';
+  var V = '20261216081807';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;
