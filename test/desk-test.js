@@ -71,7 +71,7 @@ async function selfCheck(page) {
   await page.reload(); await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
   if (await page.isVisible('#intro-ok')) await page.click('#intro-ok');
   R.flyInOffline = await page.waitForFunction(() => window.__launch && !window.__flying && (window.__launch !== 'me' || window.__named), null, { timeout: 20000 }).then(() => page.evaluate(() => { const c = __map.getCenter(); return `${window.__launch === 'me' ? 'opened on me (fly-in skipped)' : 'landed'} ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} z${__map.getZoom().toFixed(1)}, top menu: ${document.getElementById('resort').selectedOptions[0].textContent}`; })).catch(() => 'still flying after 20 s');
-  R.overviewStored = await page.evaluate(async () => { const ks = await cacheKeySet(); return overviewUrls().filter(u => ks.has(u)).length + ' of ' + overviewUrls().length; });
+  R.overviewStored = await page.evaluate(async () => { const m = await missingOf(overviewUrls(), null, true); return (overviewUrls().length - m.length) + ' of ' + overviewUrls().length; });
 
   // 2. self-check offline
   R.selfCheckOffline = await selfCheck(page);

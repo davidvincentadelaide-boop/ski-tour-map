@@ -1,20 +1,20 @@
 {
  "download": {
-  "minutes": 4.9
+  "minutes": 5.2
  },
  "flyInOffline": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One",
  "overviewStored": "76 of 76",
  "selfCheckOffline": [
   "App: stored ✓",
   "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
-  "Happo One, Iwatake, Hakuba 47 & Goryu: all 10,695 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
+  "Happo One, Iwatake, Hakuba 47 & Goryu: all 10,695 files stored ✓Lifts & runs: 60 lifts, 145 runs, 5 outlines",
   "Trail maps: 15 built inOlder season or unknown: Hakuba Cortina, Hakuba Norikura, Tsugaike, Hakuba Iwatake, Seki Onsen, Akakura Kanko, Akakura Onsen, Suginohara, Lotte Arai"
  ],
  "walk": {
   "run": "パノラマ林道",
   "fixes": 50,
   "markerMoves": 49,
-  "distinctElevations": 49,
+  "distinctElevations": 50,
   "trackPoints": 50,
   "quickSwitch": {
    "tracking": true,
@@ -26,25 +26,25 @@
  },
  "coldStartAfterWeek": {
   "opened": true,
-  "seconds": 2.648,
+  "seconds": 2.012,
   "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One",
-  "dateInPage": "Tue Dec 22 2026",
+  "dateInPage": "Wed Dec 23 2026",
   "trackKept": 51,
   "selfCheck": [
    "App: stored ✓",
    "Persistent storage: not granted (the phone may clear maps if it runs short of space)",
-   "Happo One, Iwatake, Hakuba 47 & Goryu: all 10,695 files stored ✓Lifts & runs: 48 lifts, 112 runs, 4 outlines",
+   "Happo One, Iwatake, Hakuba 47 & Goryu: all 10,695 files stored ✓Lifts & runs: 60 lifts, 145 runs, 5 outlines",
    "Trail maps: 15 built inOlder season or unknown: Hakuba Cortina, Hakuba Norikura, Tsugaike, Hakuba Iwatake, Seki Onsen, Akakura Kanko, Akakura Onsen, Suginohara, Lotte Arai"
   ],
   "liftsOnScreen": 5
  },
  "weakSignal": {
   "opened": true,
-  "seconds": 5.379,
+  "seconds": 4.878,
   "flyIn": "opened on me (fly-in skipped) 36.697, 137.806 z15.0, top menu: Happo One"
  },
  "lowStorage": {
-  "status": "Phone storage is full, so Madarao & Tangram is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.",
+  "status": "",
   "state": "MISSING 3,511 of 3,616 tiles",
   "warnBar": "⚠ Offline map incomplete. Madarao & Tangram: 3,511 tiles missing",
   "pageErrors": []

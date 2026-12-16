@@ -65,7 +65,7 @@ function serve() {
   // ---- stale OSM copy (stored by an older build) must be replaced on the next online load
   const osmRefresh = await page.evaluate(async () => {
     const t = await caches.open('tiles-v1');
-    const keys = (await t.keys()).map(r => r.url).filter(u => u.includes('/data/osm/'));
+    const keys = []; for (const a of MANIFEST.areas) for (const f of a.files || []) if (f.startsWith('data/osm/') && await t.match(BASE + f)) keys.push(BASE + f);   // no keys(): too large on a full store
     for (const u of keys) await t.put(u, new Response('{"type":"FeatureCollection","features":[]}', { headers: { 'Content-Type': 'application/geo+json' } }));
     for (const u of keys) await fetch(u);
     let withAreas = 0; for (const u of keys) { const r = await t.match(u); if ((await r.json()).features.some(f => f.properties.kind === 'ski_area')) withAreas++; }

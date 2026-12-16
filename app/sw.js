@@ -1,7 +1,7 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261215232507';
+const VERSION = 'shell-20261216051328';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261215232507';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261216051328';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
@@ -31,7 +31,10 @@ self.addEventListener('fetch', (e) => {
   if (isTile(url)) {
     e.respondWith((async () => {
       const c = await caches.open(TILE_CACHE);
-      const hit = await c.match(req.url);
+      const look = c.match(req.url).catch(() => undefined);
+      // Online, a storage lookup that hangs (a busy or very large store) mustn't leave the map blank: use the network.
+      let hit = await (self.navigator.onLine ? Promise.race([look, new Promise(r => setTimeout(() => r('slow'), 2500))]) : look);
+      if (hit === 'slow') { try { return await fetch(req); } catch (err) { hit = await look; } }
       if (hit) {
         if (hit.headers.get('x-empty') === '1') return new Response('', { status: 404, headers: { 'x-empty': '1' } });
         return hit;
@@ -58,11 +61,12 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin === self.location.origin) {
     e.respondWith((async () => {
-      const c = await caches.open(VERSION);
       if (req.mode === 'navigate') {
-        // Network first for the page so updates arrive; fall back to the cached shell offline.
-        try { const r = await withTimeout(fetch(req), 3000); return r; } catch (err) { return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || (await c.match('./')); }
+        // Network first for the page so updates arrive; fall back to the cached shell offline. Storage isn't touched
+        // before the network answers, so the page can't wait on it when there's signal.
+        try { const r = await withTimeout(fetch(req), 3000); return r; } catch (err) { const c = await caches.open(VERSION); return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || (await c.match('./')); }
       }
+      const c = await caches.open(VERSION);
       // Exact match only, so a new page never gets an old style.css or app.js; offline, fall back to any cached copy.
       const hit = await c.match(req);
       if (hit) return hit;

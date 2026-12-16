@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261215232507';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261216051328';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -268,12 +268,12 @@ function overviewUrls() {
 async function prefetchOverview(limitMs) {
   // Store any overview tile not yet stored. With limitMs, give up waiting after that long (the rest carries on).
   if (!navigator.onLine) return;
-  const cache = await caches.open(TILE_CACHE), ks = await cacheKeySet();
-  const todo = overviewUrls().filter(u => !ks.has(u)); if (!todo.length) return;
+  const cache = await caches.open(TILE_CACHE);
+  const todo = await missingOf(overviewUrls()); if (!todo.length) return;
   let i = 0;
   const worker = async () => { while (i < todo.length) { const u = todo[i++]; try { const r = await fetch(u, { mode: 'cors' });
-    if (r.ok) await cache.put(u, new Response(await r.blob(), { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } }));
-    else if (r.status === 404) await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); } catch (e) { if (e && e.name === 'QuotaExceededError') return; } } };
+    if (r.ok) { await cache.put(u, new Response(await r.blob(), { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } })); knownStored.add(u); }
+    else if (r.status === 404) { await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); knownStored.add(u); } } catch (e) { if (e && e.name === 'QuotaExceededError') return; } } };
   const all = Promise.all(Array.from({ length: DL_CONCURRENCY }, worker));
   if (limitMs) await Promise.race([all, sleep(limitMs)]); else await all;
 }
@@ -285,10 +285,9 @@ const areaState = {};   // id -> {total, present, missing, bytes, checked, downl
 
 async function storedRecord(id) { return (await idb.get('areas', id)) || { id, selected: false, bytes: 0, downloaded: false }; }
 
-async function checkArea(area, keySet) {
+async function checkArea(area, onProgress) {
   const urls = areaUrls(area);
-  let present = 0; const missing = [];
-  for (const u of urls) (keySet.has(u) ? present++ : missing.push(u));
+  const missing = await missingOf(urls, onProgress); const present = urls.length - missing.length;
   const rec = await storedRecord(area.id);
   const rec0 = await storedRecord(area.id);
   // Update the record in place: a download running at the same time holds this object and must see the same one.
@@ -297,18 +296,54 @@ async function checkArea(area, keySet) {
   return { present, total: urls.length, missing };
 }
 
-async function cacheKeySet() {
-  const c = await caches.open(TILE_CACHE);
-  const keys = await c.keys();
-  return new Set(keys.map(r => r.url));
+/* Which files are stored: one lookup per file. Never Cache.keys() on the tile store: past about 15,000 entries Chromium
+   refuses it ("Operation too large") and iOS is slow, and all five areas hold over 30,000 files. Files seen stored in
+   this session are remembered (knownStored) so repeat checks are quick; Self-check forgets them and looks again. */
+const knownStored = new Set();
+async function missingOf(urls, onProgress, fresh = false) {
+  const c = await caches.open(TILE_CACHE); const missing = []; let i = 0, done = 0;
+  const worker = async () => {
+    while (i < urls.length) {
+      const u = urls[i++];
+      if (!fresh && knownStored.has(u)) { done++; continue; }
+      let hit = null; try { hit = await c.match(u); } catch (e) {}
+      if (hit) knownStored.add(u); else { knownStored.delete(u); missing.push(u); }
+      if ((++done & 1023) === 0 && onProgress) onProgress(done, urls.length);
+    }
+  };
+  await Promise.all(Array.from({ length: 16 }, worker));
+  return missing;
 }
 
+let checking = null;
 async function checkAll() {
-  setStatus('Checking stored tiles…');
-  const ks = await cacheKeySet();
-  for (const a of MANIFEST.areas) await checkArea(a, ks);
-  setStatus('');
-  await renderStorage(); updateWarnings();
+  if (checking) return checking;
+  checking = (async () => {
+    const n = MANIFEST.areas.length;
+    for (const [k, a] of MANIFEST.areas.entries()) await checkArea(a, (d, t) => setStatus(`Checking stored files: ${a.name} (${k + 1} of ${n}), ${Math.round(100 * d / t)}%`));
+    setStatus('');
+    if (!document.getElementById('storage').hidden) await renderStorage();
+    updateWarnings();
+  })();
+  try { await checking; } finally { checking = null; }
+}
+
+/* At launch: no scan of the store. Each area's state comes from its last check (saved on the phone), then a few random
+   files of each area believed complete are looked up; if any is gone (the phone cleared storage), that area is
+   checked in full. So the map paints and loads tiles at once, however big the store is. */
+async function startupCheck() {
+  for (const a of MANIFEST.areas) {
+    const rec = await storedRecord(a.id), total = areaUrls(a).length, lc = rec.lastCheck;
+    // A new build can add files to an area: the old count then shows them as missing.
+    Object.assign(areaState[a.id] ||= {}, { total, present: lc ? Math.min(lc.present, total) : 0, wanted: !!(rec.downloaded || rec.selected) });
+  }
+  updateWarnings();
+  for (const a of MANIFEST.areas) {
+    const st = areaState[a.id]; if (!st.wanted || st.present !== st.total || st.downloading) continue;
+    const urls = areaUrls(a), sample = Array.from({ length: 24 }, () => urls[Math.floor(Math.random() * urls.length)]);
+    if ((await missingOf(sample, null, true)).length) await checkArea(a);
+  }
+  updateWarnings();
 }
 
 async function downloadAreas(ids) {
@@ -322,8 +357,7 @@ async function downloadAreas(ids) {
   try {
     for (const id of ids) {
       const area = MANIFEST.areas.find(a => a.id === id);
-      const ks = await cacheKeySet();
-      const { missing, total, present } = await checkArea(area, ks);
+      const { missing, total, present } = await checkArea(area, (d, t) => setStatus(`Checking what ${area.name} already has: ${Math.round(100 * d / t)}%`)); setStatus('');
       const rec = await storedRecord(id);
       const st = areaState[id]; st.downloading = true; st.present = present; st.total = total;
       let failed = 0, i = 0;
@@ -337,10 +371,10 @@ async function downloadAreas(ids) {
               if (r.ok) {
                 const blob = await r.blob();
                 await cache.put(u, new Response(blob, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } }));
-                rec.bytes += blob.size; ok = true;
+                rec.bytes += blob.size; ok = true; knownStored.add(u);
               } else if (r.status === 404) {
                 // The source has no tile here (e.g. outside DEM5A coverage). Store an empty marker so it counts as stored.
-                await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); ok = true;
+                await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); ok = true; knownStored.add(u);
               } else { await sleep(800 * (attempt + 1)); }
             } catch (e) {
               if (e && e.name === 'QuotaExceededError') { dlAbort.full = true; dlAbort.stop = true; break; }   // phone storage full: retrying won't help
@@ -349,17 +383,22 @@ async function downloadAreas(ids) {
           }
           if (ok) st.present++; else failed++;
           if ((st.present & 31) === 0) { updateAreaRow(area); }
+          // Save progress now and then, so an app closed mid-download still knows what's stored at the next launch.
+          if ((st.present & 255) === 0) { rec.lastCheck = { present: st.present, total, at: Date.now() }; idb.put('areas', rec); }
         }
       };
       await Promise.all(Array.from({ length: DL_CONCURRENCY }, worker));
       st.downloading = false;
       rec.downloaded = true; await idb.put('areas', rec);
       loadOsm();
-      const ks2 = await cacheKeySet(); await checkArea(area, ks2);
+      await checkArea(area);
       if (dlAbort.full) { setStatus(`Phone storage is full, so ${area.name} is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.`); break; }
       if (dlAbort.stop) break;
       if (failed) setStatus(`${area.name}: ${failed} tiles failed. Tap Download again to retry.`);
     }
+  } catch (e) {
+    // Never stop silently: say so, and keep what's stored (resume fetches only what's missing).
+    setStatus(`Download stopped (${e && e.message || e}). What's stored is kept: tap Download / resume to carry on.`);
   } finally {
     try { wake && wake.release(); } catch (e) {}
     dlAbort = null;
@@ -380,7 +419,7 @@ async function deleteArea(id) {
   }
   const cache = await caches.open(TILE_CACHE);
   setStatus('Deleting…');
-  for (const u of areaUrls(area)) if (!keep.has(u)) await cache.delete(u);
+  for (const u of areaUrls(area)) if (!keep.has(u)) { await cache.delete(u); knownStored.delete(u); }
   const rec = await storedRecord(id); rec.downloaded = false; rec.bytes = 0; await idb.put('areas', rec);
   await checkAll();
 }
@@ -1114,7 +1153,7 @@ document.addEventListener('click', (e) => { const a = e.target.closest('a[href="
 /* ------------------------------------------------------------ self-check (a one-tap airplane-mode test) */
 async function selfCheck() {
   const out = document.getElementById('sc-out'); out.hidden = false; out.innerHTML = '<p class="small">Checking every stored file…</p>';
-  const tiles = await caches.open(TILE_CACHE); const keys = await cacheKeySet();
+  const tiles = await caches.open(TILE_CACHE);
   const rows = [];
   // App itself: the page, code and map engine must be stored to open with no signal.
   const shell = (await caches.keys()).filter(k => k.startsWith('shell-'));
@@ -1125,10 +1164,12 @@ async function selfCheck() {
   let any = false;
   for (const a of MANIFEST.areas) {
     const rec = await storedRecord(a.id); if (!rec.downloaded && !rec.selected) continue; any = true;
-    const urls = areaUrls(a); const missing = urls.filter(u => !keys.has(u));
+    const urls = areaUrls(a);
+    const missing = await missingOf(urls, (d, t) => { out.innerHTML = `<p class="small">Checking every stored file: ${a.name}, ${Math.round(100 * d / t)}%</p>`; }, true);
+    const missSet = new Set(missing);
     const by = {}; for (const u of missing) { const L = Object.keys(a.layers).find(n => { const t = a.layers[n].url; return u.includes(t.split('{z}')[0].replace(/^data\//, '')); }) || (u.includes('/data/osm/') ? 'lifts & runs' : u.includes('/data/trailmaps/') ? 'trail map pages' : 'other'); by[L] = (by[L] || 0) + 1; }
     // Open a sample of stored tiles to make sure they read back (not just listed).
-    const stored = urls.filter(u => keys.has(u)); let broken = 0;
+    const stored = urls.filter(u => !missSet.has(u)); let broken = 0;
     for (let i = 0; i < Math.min(40, stored.length); i++) { const u = stored[Math.floor(i * stored.length / 40)]; try { const r = await tiles.match(u); if (!r) broken++; else if (r.headers.get('x-empty') !== '1') { const b = await r.clone().blob(); if (!b.size) broken++; } } catch (e) { broken++; } }
     let osm = 'missing';
     const of = (a.files || []).find(f => f.startsWith('data/osm/'));
@@ -1493,7 +1534,7 @@ async function init() {
   };
 
   // On start-up, check stored areas so a warning shows if anything is missing.
-  setTimeout(async () => { await checkAll(); }, 1500);
+  setTimeout(startupCheck, 1500);
 }
 
 // iOS Safari: stop its own pinch/rotate gesture handling so MapLibre gets two-finger rotate.
