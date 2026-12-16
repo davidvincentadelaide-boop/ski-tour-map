@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261216081807';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261216231742';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -1556,3 +1556,4 @@ async function init() {
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
 init();
+window.__appStarted = 1; window.__bootTry && window.__bootTry();   // lift the opening screen (index.html)

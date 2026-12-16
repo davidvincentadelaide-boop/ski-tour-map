@@ -1,7 +1,7 @@
 /* Service worker: app shell precache + offline tile serving from Cache Storage. */
-const VERSION = 'shell-20261216081807';
+const VERSION = 'shell-20261216231742';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261216081807';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261216231742';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
@@ -30,8 +30,7 @@ self.addEventListener('fetch', (e) => {
 
   if (isTile(url)) {
     e.respondWith((async () => {
-      const c = await caches.open(TILE_CACHE);
-      const look = c.match(req.url).catch(() => undefined);
+      const look = caches.open(TILE_CACHE).then(c => c.match(req.url)).catch(() => undefined);
       // Online, a storage lookup that hangs (a busy or very large store) mustn't leave the map blank: use the network.
       let hit = await (self.navigator.onLine ? Promise.race([look, new Promise(r => setTimeout(() => r('slow'), 2500))]) : look);
       if (hit === 'slow') { try { return await fetch(req); } catch (err) { hit = await look; } }
@@ -66,11 +65,15 @@ self.addEventListener('fetch', (e) => {
         // before the network answers, so the page can't wait on it when there's signal.
         try { const r = await withTimeout(fetch(req), 3000); return r; } catch (err) { const c = await caches.open(VERSION); return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || (await c.match('./')); }
       }
-      const c = await caches.open(VERSION);
+      const cOpen = caches.open(VERSION);
       // Exact match only, so a new page never gets an old style.css or app.js; offline, fall back to any cached copy.
-      const hit = await c.match(req);
-      if (hit) return hit;
-      try { return await fetch(req); } catch (err) { return (await c.match(req, { ignoreSearch: true })) || new Response('', { status: 504 }); }
+      // Online, don't let a slow storage read (the first one after launch, on a phone holding every area) hold up the app's
+      // own files: after 1.5 s use the network copy, which is the same versioned file.
+      const look = cOpen.then(c => c.match(req)).catch(() => undefined);
+      const hit = await (self.navigator.onLine ? Promise.race([look, new Promise(r => setTimeout(() => r('slow'), 1500))]) : look);
+      if (hit === 'slow') { try { const r = await fetch(req); if (r.ok) return r; } catch (err) {} const h2 = await look; if (h2) return h2; }
+      else if (hit) return hit;
+      try { return await fetch(req); } catch (err) { return (await (await cOpen).match(req, { ignoreSearch: true })) || new Response('', { status: 504 }); }
     })());
   }
 });
