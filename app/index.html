@@ -23,7 +23,7 @@ html, body { margin: 0; background: #0b2545; }
 #boot small { font-weight: 400; font-size: 14px; opacity: .85; max-width: 300px; min-height: 3.6em; }
 </style>
 <link rel="stylesheet" href="vendor/maplibre-gl.css" media="print" onload="this.media='all'; window.__css1 = 1; window.__bootTry && __bootTry()">
-<link rel="stylesheet" href="style.css?v=20261217104631" media="print" onload="this.media='all'; window.__css2 = 1; window.__bootTry && __bootTry()">
+<link rel="stylesheet" href="style.css?v=20261217110536" media="print" onload="this.media='all'; window.__css2 = 1; window.__bootTry && __bootTry()">
 </head>
 <body>
 <div id="boot" role="status"><svg viewBox="90 186 844 614" aria-hidden="true"><circle cx="668" cy="318" r="124" fill="#e03a3e"/><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#fff"/><path d="M200 660 C 330 620, 400 690, 540 650 S 740 620, 840 670" fill="none" stroke="#0b2545" stroke-width="34"/></svg>Japan Ski Maps<small id="boot-msg">Opening…</small></div>
@@ -303,12 +303,12 @@ html, body { margin: 0; background: #0b2545; }
 </div>
 
 <script src="vendor/maplibre-gl.js" defer></script>
-<script src="app.js?v=20261217104631" defer></script>
+<script src="app.js?v=20261217110536" defer></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261217104631';
+  var V = '20261217110536';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

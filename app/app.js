@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261217104631';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261217110536';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -516,7 +516,35 @@ async function startupCheck() {
     LS.setItem('bundles1', '1');
   }
   await checkAll();
+  await readBackCheck();
   await dropOldStore();
+  // Ask the phone to keep the maps (it may clear unprotected storage when space runs short).
+  if ([...Object.values(areaState)].some(st => st.wanted)) try { await navigator.storage?.persist?.(); } catch (e) {}
+}
+/* "Fully stored" must mean readable. At launch, read a few random tiles of each area back: from the new store for
+   stored blocks, and from the old-format Blobs (build 20261217022529) for areas still in that format. Build
+   20261217022529 showed "Fully stored" on a phone whose storage held 33 MB of 880 MB: the list of stored blocks
+   survived, the tile data didn't read back. An area that fails here says so and is counted as not usable offline. */
+async function readBackCheck() {
+  for (const a of MANIFEST.areas) {
+    const st = areaState[a.id]; if (!st || st.downloading) continue;
+    const blocks = areaBlocks(a).blocks, pick = (arr, n) => Array.from({ length: Math.min(n, arr.length) }, () => arr[Math.floor(Math.random() * arr.length)]);
+    const done = blocks.filter(B => doneKeys.has(B.id));
+    st.unreadable = false;
+    if (done.length) {
+      const keys = pick(done, 8).map(B => B.tiles[Math.floor(Math.random() * B.tiles.length)][2]);
+      try { st.unreadable = (await tdb.getTiles(keys)).some(v => !(v instanceof ArrayBuffer)); } catch (e) { st.unreadable = true; }
+    }
+    const v1 = [...v1Keys].filter(id => id.startsWith(a.id + '|')); st.v1bad = false;
+    for (const id of pick(v1, 6)) {
+      try { const r = await tdb.v1Get(id); let ok = false;
+        for (let i = 0; i < r.idx.length; i += 2) if (r.idx[i + 1] > 0) { ok = (await r.blob.slice(r.idx[i], r.idx[i] + r.idx[i + 1]).arrayBuffer()).byteLength === r.idx[i + 1]; break; }
+        if (!ok) throw new Error('short'); }
+      catch (e) { st.v1bad = true; break; }
+    }
+    updateAreaRow(a);
+  }
+  updateWarnings();
 }
 // Delete the old per-tile store once no area needs it.
 async function dropOldStore() {
@@ -541,6 +569,9 @@ async function downloadAreas(ids) {
       const chk = await checkArea(area, (d, t) => setStatus(`Checking what ${area.name} already has: ${Math.round(100 * d / t)}%`)); setStatus('');
       const rec = await storedRecord(id);
       const st = areaState[id]; st.downloading = true; st.present = chk.present; st.total = chk.total;
+      // "downloaded" counts what is in the current store: start again from 0 for an area with nothing in it yet
+      // (a repack used to add to the old download's figure, showing about twice the area's size).
+      if (!areaBlocks(area).blocks.some(B => doneKeys.has(B.id))) { rec.bytes = 0; await idb.put('areas', rec); }
       let failed = 0, shown = 0;
       const tick = (d) => { st.present += d; if (Math.abs(st.present - shown) >= 32) { shown = st.present; updateAreaRow(area); } };
       // Small files first (lifts & runs, trail map pages, overview tiles).
@@ -557,7 +588,7 @@ async function downloadAreas(ids) {
       st.downloading = false;
       rec.downloaded = true; await idb.put('areas', rec);
       loadOsm();
-      await checkArea(area); updateAreaRow(area);
+      await checkArea(area); await readBackCheck(); updateAreaRow(area);
       if (dlAbort.full) { setStatus(`Phone storage is full, so ${area.name} is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.`); break; }
       if (dlAbort.stop) break;
       if (failed) setStatus(`${area.name}: ${failed} tiles failed. Tap Download again to retry.`);
@@ -605,7 +636,9 @@ function stateText(a) {
   const st = areaState[a.id];
   if (!st || st.total === undefined) return ['…', 'none'];
   if (st.downloading) return [`Downloading ${st.present.toLocaleString()} / ${st.total.toLocaleString()}`, 'none'];
+  if (st.unreadable) return ['STORED TILES DON\'T READ BACK on this phone: not usable offline. Tap Self-check, then Download / resume on wifi', 'bad'];
   if (st.present === st.total) return ['Fully stored ✓', 'ok'];
+  if (st.legacy && st.v1bad) return ['Old format, and this phone can\'t read it back: NOT usable offline. On wifi tap Download / resume (downloads what won\'t read back, up to the full area)', 'bad'];
   if (st.legacy) return ['Stored the old way: still works offline. On wifi, tap Download / resume once to repack it (reuses what is stored)', 'warn'];
   if (st.present === 0 || !st.wanted) return ['Not downloaded', 'none'];
   return [`MISSING ${(st.total - st.present).toLocaleString()} of ${st.total.toLocaleString()} tiles`, 'bad'];
@@ -648,7 +681,9 @@ async function renderStorage() {
     : 'Persistent storage: <b>not granted</b>. The phone may clear stored maps if it runs short of space: keep a few GB free, and tap <em>Check all</em> before each day out.';
   try {
     const e = await navigator.storage.estimate();
-    document.getElementById('st-usage').textContent = `Using ${fmtMB(e.usage || 0)}${e.quota ? ` of about ${fmtMB(e.quota)}` : ''}`;
+    let want = 0; for (const a of MANIFEST.areas) { const st = areaState[a.id]; if (st && st.wanted && st.present === st.total) want += a.bytes_total_est || 0; }
+    document.getElementById('st-usage').textContent = `Using ${fmtMB(e.usage || 0)}${e.quota ? ` of about ${fmtMB(e.quota)}` : ''}` +
+      (want && e.usage < want * 0.5 ? `. The stored areas need about ${fmtMB(want)}, so some of them may not really be on this phone: tap Self-check.` : '');
   } catch (e) {}
 }
 
@@ -657,6 +692,7 @@ async function updateWarnings() {
   const bad = [], old = [];
   for (const a of MANIFEST.areas) {
     const rec = await storedRecord(a.id); const st = areaState[a.id];
+    if (st && !st.downloading && (st.unreadable || (st.legacy && st.v1bad))) { bad.push(`${a.name}: stored tiles don't read back on this phone, so it is not usable offline`); continue; }
     if (st && st.legacy && !st.downloading && st.present < st.total) { old.push(a.name); continue; }
     if ((rec.downloaded || rec.selected) && st && st.total !== undefined && st.present < st.total && !st.downloading) bad.push(`${a.name}: ${(st.total - st.present).toLocaleString()} tiles missing`);
   }
@@ -1364,6 +1400,7 @@ async function selfCheck() {
       catch (e) { v1bad++; }
     }
     if (broken) { const c2 = await checkArea(a); chk.missing = c2.missing; chk.missBlocks = c2.missBlocks; }
+    Object.assign(areaState[a.id] ||= {}, { unreadable: false, v1bad: v1bad > 0 });   // what failed is now counted as missing
     const by = {};
     for (const B of chk.missBlocks) by[B.layer] = (by[B.layer] || 0) + B.tiles.length;
     for (const u of chk.missFiles) { const L = u.includes('/data/osm/') ? 'lifts & runs' : u.includes('/data/trailmaps/') ? 'trail map pages' : 'overview'; by[L] = (by[L] || 0) + 1; }
