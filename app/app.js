@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261217110536';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261217115441';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -311,6 +311,31 @@ function tileOf(u) {
 }
 function blockOf(t) { const s = t.z >= 17 ? 3 : 4, w = 1 << s; return { key: `${t.layer}|${t.z}|${t.x >> s}|${t.y >> s}`, slot: (t.x & (w - 1)) + (t.y & (w - 1)) * w, n: w * w }; }
 const tileKey = (t) => `${t.layer}/${t.z}/${t.x}/${t.y}`;
+/* Is a tile's data whole? A PNG must end with its IEND chunk, a JPEG with its end marker, a contour file must parse as
+   protobuf to its last byte. A tile cut short or emptied still counts as "stored", but the map can't draw it and falls
+   back to the blurry lower-zoom tile (hillshade) or loses the 10 m contours: a sharp seam across the map. Every tile in
+   the five areas exists at the source (measured), so an empty record is damage, except DEM gaps outside laser coverage. */
+const MAY_BE_EMPTY = new Set(['dem5a_png', 'dem_png']);
+function pbfWhole(b) {
+  const n = b.length; let i = 0;
+  const vint = () => { let v = 0, m = 1, c; do { if (i >= n || m > 2 ** 56) throw 0; c = b[i++]; v += (c & 127) * m; m *= 128; } while (c & 128); return v; };
+  try {
+    while (i < n) { const key = vint(), wt = key % 8; if (key < 8) return false;
+      if (wt === 0) vint(); else if (wt === 2) { const len = vint(); i += len; } else if (wt === 1) i += 8; else if (wt === 5) i += 4; else return false;
+      if (i > n) return false; }
+    return true;
+  } catch (e) { return false; }
+}
+function tileWhole(layer, buf) {
+  if (!(buf instanceof ArrayBuffer)) return false;
+  const b = new Uint8Array(buf), n = b.length;
+  if (!n) return MAY_BE_EMPTY.has(layer);
+  if (layer === 'contours') return pbfWhole(b);
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return n > 20 && b[n - 8] === 0x49 && b[n - 7] === 0x45 && b[n - 6] === 0x4e && b[n - 5] === 0x44;
+  if (b[0] === 0xff && b[1] === 0xd8) { for (let j = n - 1; j >= Math.max(3, n - 32); j--) if (b[j - 1] === 0xff && b[j] === 0xd9) return true; return false; }
+  return false;
+}
+const keyLayer = (k) => k.slice(0, k.indexOf('/'));
 const tdb = (() => {
   // A new database, not an upgrade of the old one: an old service worker still holding the old database open would
   // block an upgrade, and with it every tile, until it let go.
@@ -346,6 +371,7 @@ const tdb = (() => {
       keys.forEach((k, i) => { s.get(k).onsuccess = (e) => { out[i] = e.target.result; }; }); return out; }),
     hasTiles: (keys) => run('tiles', 'readonly', t => { const s = t.objectStore('tiles'), out = new Array(keys.length);
       keys.forEach((k, i) => { s.count(k).onsuccess = (e) => { out[i] = e.target.result > 0; }; }); return out; }),
+    delTiles: (keys) => run('tiles', 'readwrite', t => { const s = t.objectStore('tiles'); for (const k of keys) s.delete(k); }),
     // One block: its new tiles and its 'done' record in one step. Then its old-format bundle, if any, goes.
     putBlock: async (id, entries) => { await run(['tiles', 'done'], 'readwrite', t => { const s = t.objectStore('tiles');
       for (const [k, buf] of entries) s.put(buf, k); t.objectStore('done').put({ id, at: Date.now() }); });
@@ -409,13 +435,14 @@ async function netFetch(u) {
 }
 // One tile's bytes (an empty buffer: the source has no tile there), or null if it couldn't be had.
 async function getTile(u, old) {
-  const b = await tileFromV1(u); if (b) return b;
-  if (old) { try { const r = await old.match(u); if (r) { if (r.headers.get('x-empty') === '1') return new ArrayBuffer(0); const buf = await r.arrayBuffer(); if (buf.byteLength) return buf; } } catch (e) {} }
+  const layer = tileOf(u).layer, whole = (b) => tileWhole(layer, b);   // nothing damaged is stored, from any source
+  const b = await tileFromV1(u); if (b && whole(b)) return b;
+  if (old) { try { const r = await old.match(u); if (r && r.headers.get('x-empty') !== '1') { const buf = await r.arrayBuffer(); if (buf.byteLength && whole(buf)) return buf; } } catch (e) {} }
   for (let attempt = 0; attempt < 3 && !(dlAbort && dlAbort.stop); attempt++) {
     try {
-      const r = await netFetch(u);
-      if (r.ok) { const buf = await r.arrayBuffer(); if (buf.byteLength) return buf; }
-      else if (r.status === 404) return new ArrayBuffer(0);   // the source has no tile here (e.g. outside DEM5A coverage)
+      const r = await netFetch(u);   // cache 'no-store': the service worker passes it to the network, never a stored copy
+      if (r.ok) { const buf = await r.arrayBuffer(); if (whole(buf)) return buf; }
+      else if (r.status === 404 && MAY_BE_EMPTY.has(layer)) return new ArrayBuffer(0);   // no DEM here (outside DEM5A coverage)
     } catch (e) {}
     await sleep(800 * (attempt + 1));
   }
@@ -439,7 +466,8 @@ async function getFile(u, fc, old) {
 }
 // Fetch every tile of one block not already stored (another area may share it), then store them in one step.
 async function buildBlock(B, old, onTile) {
-  const have = await tdb.hasTiles(B.tiles.map(t => t[2]));
+  // Tiles already stored (another area may share them) are skipped only if they are whole: a damaged one is fetched again.
+  const keys = B.tiles.map(t => t[2]), have = (await tdb.getTiles(keys)).map((v, i) => tileWhole(keyLayer(keys[i]), v));
   const todo = B.tiles.filter((t, i) => !have[i]); onTile(B.tiles.length - todo.length);
   const got = new Array(todo.length); let k = 0, bad = 0;
   const w = async () => { while (k < todo.length && !dlAbort.stop) { const j = k++; const buf = await getTile(todo[j][1], old); if (buf) { got[j] = buf; onTile(1); } else bad++; } };
@@ -533,7 +561,7 @@ async function readBackCheck() {
     st.unreadable = false;
     if (done.length) {
       const keys = pick(done, 8).map(B => B.tiles[Math.floor(Math.random() * B.tiles.length)][2]);
-      try { st.unreadable = (await tdb.getTiles(keys)).some(v => !(v instanceof ArrayBuffer)); } catch (e) { st.unreadable = true; }
+      try { st.unreadable = (await tdb.getTiles(keys)).some((v, i) => !tileWhole(keyLayer(keys[i]), v)); } catch (e) { st.unreadable = true; }
     }
     const v1 = [...v1Keys].filter(id => id.startsWith(a.id + '|')); st.v1bad = false;
     for (const id of pick(v1, 6)) {
@@ -1365,6 +1393,7 @@ document.addEventListener('click', (e) => { const a = e.target.closest('a[href="
 
 
 /* ------------------------------------------------------------ self-check (a one-tap airplane-mode test) */
+const LAYER_NAMES = { seamlessphoto: 'photo', hillshademap: 'hillshade', relief: 'relief', contours: 'contours', dem5a_png: 'DEM 5 m', dem_png: 'DEM 10 m' };
 async function selfCheck() {
   const out = document.getElementById('sc-out'); out.hidden = false; out.innerHTML = '<p class="small">Checking every stored file…</p>';
   const files = await caches.open(FILE_CACHE);
@@ -1382,16 +1411,22 @@ async function selfCheck() {
     const chk = await checkArea(a, (d, t) => { out.innerHTML = `<p class="small">Checking every stored file: ${a.name}, ${Math.round(100 * d / t)}%</p>`; });
     // Every stored block: are all its tiles there, and do three of them read back? A block that fails is marked not
     // stored (its tiles are kept), so Download / resume fills it in.
-    let broken = 0; const stored = areaBlocks(a).blocks.filter(B => doneKeys.has(B.id));
+    // Every tile is read and checked whole; damaged tiles are deleted, so Download / resume re-fetches only those.
+    let broken = 0, damaged = 0; const dmg = {}; const stored = areaBlocks(a).blocks.filter(B => doneKeys.has(B.id));
     for (const [k, B] of stored.entries()) {
-      if (!(k & 15)) out.innerHTML = `<p class="small">Reading stored tiles back: ${a.name}, ${Math.round(100 * k / stored.length)}%</p>`;
+      if (!(k & 7)) out.innerHTML = `<p class="small">Reading every stored tile back: ${a.name}, ${Math.round(100 * k / stored.length)}%</p>`;
       try {
-        const keys = B.tiles.map(t => t[2]);
-        if ((await tdb.hasTiles(keys)).some(h => !h)) throw new Error('tile missing');
-        const pick = [...new Set([0, keys.length >> 1, keys.length - 1])].map(j => keys[j]);
-        if ((await tdb.getTiles(pick)).some(v => !(v instanceof ArrayBuffer))) throw new Error('unreadable');
+        const keys = B.tiles.map(t => t[2]), vals = await tdb.getTiles(keys);
+        const bad = keys.filter((key, i) => !tileWhole(keyLayer(key), vals[i]));
+        if (bad.length) {
+          const there = bad.filter(key => vals[keys.indexOf(key)] !== undefined);
+          damaged += there.length; for (const key of there) dmg[keyLayer(key)] = (dmg[keyLayer(key)] || 0) + 1;
+          if (there.length) await tdb.delTiles(there);
+          throw new Error('incomplete');
+        }
       } catch (e) { broken++; await tdb.delDone(B.id).catch(() => {}); doneKeys.delete(B.id); }
     }
+    if (damaged) tellSW();
     // Old-format bundles (build 20261217022529) still on the phone: do they read back here?
     const v1 = [...v1Keys].filter(id => id.startsWith(a.id + '|')); let v1bad = 0;
     for (const id of v1) {
@@ -1412,7 +1447,7 @@ async function selfCheck() {
     const ok = !missing && !broken && osm !== 'missing' && osm !== 'unreadable';
     if (!ok && !broken && isLegacy(a, rec)) { rows.push(`<li class="${v1bad ? 'bad' : 'warn'}"><b>${a.name}</b>: stored the old way${v1bad ? `, and ${v1bad} of its ${v1.length} old-format blocks don't read back on this phone (those tiles show blurry or without contours)` : ''}. On wifi tap Download / resume once to repack it${v1bad ? ' (it downloads what won\'t read back)' : ''}, then Self-check again.</li>`); continue; }
     const miss = Object.entries(by).map(([k, v]) => `${v.toLocaleString()} ${k}`).join(', ');
-    rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + total.toLocaleString() + ' tiles and files stored ✓' : `MISSING ${missing.toLocaleString()} of ${total.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored block(s) incomplete or unreadable, now marked missing` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
+    rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + total.toLocaleString() + ' tiles and files stored ✓' : damaged ? `${damaged.toLocaleString()} damaged tile${damaged === 1 ? '' : 's'} found and removed (${Object.entries(dmg).map(([k, v]) => `${v} ${LAYER_NAMES[k] || k}`).join(', ')}): they drew blurry or without contours. On wifi tap Download / resume: it re-fetches only the tiles not stored (about ${Math.max(1, Math.round(damaged * 0.03))} MB here), then Self-check again` : `MISSING ${missing.toLocaleString()} of ${total.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored block(s) incomplete or unreadable, now marked missing` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
   }
   if (!any) rows.push('<li class="bad">No areas downloaded yet.</li>');
   // Official trail maps: built-in pages are checked with each area above; here, maps added on this phone and coverage.

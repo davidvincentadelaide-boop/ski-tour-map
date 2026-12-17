@@ -1,7 +1,7 @@
 /* Service worker: app shell precache + offline tile serving from the bundled tile store. */
-const VERSION = 'shell-20261217110536';
+const VERSION = 'shell-20261217115441';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261217110536';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261217115441';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
@@ -114,6 +114,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   if (isTile(url)) {
+    // The app's own downloads (cache 'no-store') go to the network: a damaged stored copy must not be stored again.
+    if (req.cache === 'no-store') return;
     e.respondWith((async () => {
       const look = stored(req, url);
       // Online, a storage lookup that hangs (a busy store) mustn't leave the map blank: use the network.
