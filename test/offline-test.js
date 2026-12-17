@@ -60,11 +60,13 @@ function serve() {
   console.log(`download took ${((Date.now() - t0) / 60e3).toFixed(1)} min`);
   const usage = await page.evaluate(async () => (await navigator.storage.estimate()).usage);
   console.log('storage usage', (usage / 1e6).toFixed(1), 'MB');
+  const bundles = await page.evaluate(async () => { const ks = [...await storedBundles(true)]; let bytes = 0, max = 0; for (const k of ks) { const r = await tdb.get(k); bytes += r.blob.size; max = Math.max(max, r.blob.size); } return { count: ks.length, mb: +(bytes / 1e6).toFixed(1), largestMb: +(max / 1e6).toFixed(1) }; });
+  console.log('bundles', JSON.stringify(bundles));
   await page.click('[data-close=storage]');
 
   // ---- stale OSM copy (stored by an older build) must be replaced on the next online load
   const osmRefresh = await page.evaluate(async () => {
-    const t = await caches.open('tiles-v1');
+    const t = await caches.open('files-v2');
     const keys = []; for (const a of MANIFEST.areas) for (const f of a.files || []) if (f.startsWith('data/osm/') && await t.match(BASE + f)) keys.push(BASE + f);   // no keys(): too large on a full store
     for (const u of keys) await t.put(u, new Response('{"type":"FeatureCollection","features":[]}', { headers: { 'Content-Type': 'application/geo+json' } }));
     for (const u of keys) await fetch(u);
@@ -85,7 +87,7 @@ function serve() {
   const osm = await page.evaluate(async () => {
     const files = (await (await fetch('data/areas.json')).json()).areas.flatMap(a => a.files || []).filter(f => f.startsWith('data/osm/'));
     const out = { files: files.length, loaded: 0, lifts: 0, runs: 0, skiAreas: 0, statuses: [] };
-    const t = await caches.open('tiles-v1');
+    const t = await caches.open('files-v2');
     out.inTileStore = 0; for (const f of files) if (await t.match(new URL(f, location.href).href)) out.inTileStore++;
     for (const f of files) { const r = await fetch(f, { cache: 'no-store' }).catch(() => null); out.statuses.push((r ? r.status : 'ERR') + ' ' + f);
       if (r && r.ok) { out.loaded++; const fs = (await r.json()).features; for (const x of fs) { const k = x.properties.kind; if (k === 'lift') out.lifts++; else if (k === 'run') out.runs++; else if (k === 'ski_area') out.skiAreas++; } } }

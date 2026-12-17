@@ -23,7 +23,7 @@ html, body { margin: 0; background: #0b2545; }
 #boot small { font-weight: 400; font-size: 14px; opacity: .85; max-width: 300px; min-height: 3.6em; }
 </style>
 <link rel="stylesheet" href="vendor/maplibre-gl.css" media="print" onload="this.media='all'; window.__css1 = 1; window.__bootTry && __bootTry()">
-<link rel="stylesheet" href="style.css?v=20261216231742" media="print" onload="this.media='all'; window.__css2 = 1; window.__bootTry && __bootTry()">
+<link rel="stylesheet" href="style.css?v=20261217022529" media="print" onload="this.media='all'; window.__css2 = 1; window.__bootTry && __bootTry()">
 </head>
 <body>
 <div id="boot" role="status"><svg viewBox="90 186 844 614" aria-hidden="true"><circle cx="668" cy="318" r="124" fill="#e03a3e"/><path d="M128 772 L428 300 L560 500 L650 392 L896 772 Z" fill="#fff"/><path d="M200 660 C 330 620, 400 690, 540 650 S 740 620, 840 670" fill="none" stroke="#0b2545" stroke-width="34"/></svg>Japan Ski Maps<small id="boot-msg">Opening…</small></div>
@@ -35,7 +35,7 @@ html, body { margin: 0; background: #0b2545; }
     var b = document.getElementById('boot');
     if (b && window.__css1 && window.__css2 && window.__appStarted) { b.remove(); window.__bootMs = Date.now() - t0; }
   };
-  setTimeout(function () { var m = document.getElementById('boot-msg'); if (m && document.getElementById('boot')) m.textContent = 'Opening the stored maps. With every area downloaded, the phone can take 10 to 20 seconds the first time after it starts the app.'; }, 3000);
+  setTimeout(function () { var m = document.getElementById('boot-msg'); if (m && document.getElementById('boot')) m.textContent = 'Opening the stored maps…'; }, 3000);
   setTimeout(function () { var b = document.getElementById('boot'); if (b) b.remove(); }, 45000);   // never trap the user behind it
 })();
 </script>
@@ -236,6 +236,7 @@ html, body { margin: 0; background: #0b2545; }
         <li>On wifi, tap <b>Offline</b>, tick each area you need and tap <b>Download selected</b>. Keep the app open with the screen on until every area says <b>Fully stored ✓</b>. It can take a while.</li>
         <li>Each area reaches about 3 km past the outermost lifts: a 1 km core plus a 2 km touring ring that also takes in Norikura-dake, Karamatsu-dake, Goryu-dake and Mt Myoko. In the ring the satellite photo stops one zoom level earlier (slightly softer close up); contours, slope and terrain are full detail everywhere. The areas were enlarged on 16 Dec 2026, so a download made before then shows as incomplete: tap <b>Download / resume</b>. No outline covers every line: check yours is inside the dashed outline.</li>
         <li>Tap <b>Offline</b>, <b>Self-check</b>: it reads every stored file and lists anything missing. Then turn on airplane mode, close the app fully, reopen it and look at each area.</li>
+        <li>Since 17 Dec 2026 the maps are stored packed into a few hundred bundles, so the app opens quickly with every area stored. An area downloaded before then shows "Stored the old way": it still works offline; on wifi tap <b>Download / resume</b> once to repack it. That mostly reuses what is stored, so it is quick and needs little data.</li>
         <li>Each time you're on wifi during the trip, open the app once to pick up updates, then tap <b>Offline</b>, <b>Check all</b>. A red warning box at the top, "⚠ Offline map incomplete", means something is missing: tap <b>Download / resume</b>.</li>
         <li>Keep a few GB free on the phone. If it runs short of space, iOS may clear stored maps.</li>
       </ol>
@@ -302,12 +303,12 @@ html, body { margin: 0; background: #0b2545; }
 </div>
 
 <script src="vendor/maplibre-gl.js" defer></script>
-<script src="app.js?v=20261216231742" defer></script>
+<script src="app.js?v=20261217022529" defer></script>
 <script>
 /* Self-repair: if this page arrived fresh but an older service worker handed it an old style.css or app.js,
    drop the service worker and reload once (online only). Stored map tiles are kept. */
 (function () {
-  var V = '20261216231742';
+  var V = '20261217022529';
   addEventListener('load', function () {
     var css = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["\s]/g, '');
     if ((css === V && window.APP_BUILD === V) || !navigator.onLine || !navigator.serviceWorker || sessionStorage.getItem('heal') === V) return;

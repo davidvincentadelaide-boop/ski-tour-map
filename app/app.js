@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261216231742';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261217022529';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -280,14 +280,129 @@ function overviewUrls() {
 async function prefetchOverview(limitMs) {
   // Store any overview tile not yet stored. With limitMs, give up waiting after that long (the rest carries on).
   if (!navigator.onLine) return;
-  const cache = await caches.open(TILE_CACHE);
   const todo = await missingOf(overviewUrls()); if (!todo.length) return;
+  const fc = await caches.open(FILE_CACHE), old = await oldCache();
   let i = 0;
-  const worker = async () => { while (i < todo.length) { const u = todo[i++]; try { const r = await fetch(u, { mode: 'cors' });
-    if (r.ok) { await cache.put(u, new Response(await r.blob(), { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } })); knownStored.add(u); }
-    else if (r.status === 404) { await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); knownStored.add(u); } } catch (e) { if (e && e.name === 'QuotaExceededError') return; } } };
+  const worker = async () => { while (i < todo.length) { const u = todo[i++]; try { await getFile(u, fc, old); } catch (e) { if (e && e.name === 'QuotaExceededError') return; } } };
   const all = Promise.all(Array.from({ length: DL_CONCURRENCY }, worker));
   if (limitMs) await Promise.race([all, sleep(limitMs)]); else await all;
+}
+
+/* ------------------------------------------------------------ bundled tile store
+   Map tiles are packed into bundles: one IndexedDB record per area, layer, zoom and block of 16 x 16 tiles (8 x 8 from
+   z17), about 800 records in all instead of 33,000 Cache Storage files. iOS was slow to open the app with the big
+   file store; a few hundred records open quickly. A record holds an index (offset and length of each tile; -1 = not
+   in this area, 0 = the source has no tile there) and one Blob with the tiles end to end. The service worker reads a
+   tile by slicing the Blob, which reads only those bytes.
+   Builds before 17 Dec 2026 kept one Cache Storage entry per tile (tiles-v1). Those maps keep working until the
+   area is repacked: a download takes each tile from there first, so it needs little or no internet, and deletes the
+   old entries as it goes. When no area is left in the old format, the old store is deleted. */
+const FILE_CACHE = 'files-v2';   // small files, one entry each: lifts & runs, trail map pages, overview tiles
+const OLD_CACHE = TILE_CACHE;    // the old per-tile store
+function tileOf(u) {
+  let m = u.startsWith(GSI) && /\/xyz\/([^/]+)\/(\d+)\/(\d+)\/(\d+)\.\w+$/.exec(u);
+  if (m) return { layer: m[1], z: +m[2], x: +m[3], y: +m[4] };
+  m = /\/data\/contours\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(u);
+  return m ? { layer: 'contours', z: +m[1], x: +m[2], y: +m[3] } : null;
+}
+function blockOf(t) { const s = t.z >= 17 ? 3 : 4, w = 1 << s; return { key: `${t.layer}|${t.z}|${t.x >> s}|${t.y >> s}`, slot: (t.x & (w - 1)) + (t.y & (w - 1)) * w, n: w * w }; }
+const tdb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('skimap-tiles', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('bundles', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+    const t = db.transaction('bundles', mode); const q = fn(t.objectStore('bundles'));
+    t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = (e) => { e && e.preventDefault && e.preventDefault(); rej(t.error || (q && q.error) || new Error('storage write failed')); }; }); };
+  return { keys: () => run('readonly', s => s.getAllKeys()), get: id => run('readonly', s => s.get(id)), put: v => run('readwrite', s => s.put(v)),
+    del: id => run('readwrite', s => s.delete(id)),
+    delArea: id => run('readwrite', s => s.delete(IDBKeyRange.bound(id + '|', id + '|\uffff'))) };
+})();
+let bundleKeys = null;   // ids of the stored bundles
+async function storedBundles(fresh) { if (!bundleKeys || fresh) bundleKeys = new Set(await tdb.keys()); return bundleKeys; }
+const tellSW = () => { try { navigator.serviceWorker && navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage('bundles'); } catch (e) {} };
+let _old;   // the old store, if this phone still has it (null once deleted)
+async function oldCache() { if (_old === undefined) _old = (await caches.has(OLD_CACHE).catch(() => false)) ? await caches.open(OLD_CACHE) : null; return _old; }
+// An area's tiles grouped by bundle (fixed per build), and its small files (trail map pages are added at launch).
+const _blocks = {};
+function areaBlocks(area) {
+  if (_blocks[area.id]) return _blocks[area.id];
+  const m = new Map();
+  for (const [name, L] of Object.entries(area.layers)) {
+    const tpl = name === 'contours' ? BASE + L.url : L.url;
+    for (const [z, y, x0, x1] of L.runs) for (let x = x0; x <= x1; x++) {
+      const u = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y), b = blockOf(tileOf(u));
+      let B = m.get(b.key); if (!B) m.set(b.key, B = { id: area.id + '|' + b.key, key: b.key, layer: name, n: b.n, tiles: [] });
+      B.tiles.push([b.slot, u]);
+    }
+  }
+  const blocks = [...m.values()];
+  return _blocks[area.id] = { blocks, ntiles: blocks.reduce((s, B) => s + B.tiles.length, 0) };
+}
+const areaFiles = (area) => [...(area.files || []).map(f => BASE + f), ...overviewUrls()];
+// A tile already in another area's bundle (areas overlap a little): copy it rather than download it again.
+const _recs = new Map();
+async function bundleRec(id) { if (_recs.has(id)) return _recs.get(id); const r = await tdb.get(id); _recs.set(id, r); if (_recs.size > 6) _recs.delete(_recs.keys().next().value); return r; }
+async function tileFromBundles(u, exceptArea) {
+  const b = blockOf(tileOf(u));
+  for (const a of MANIFEST.areas) {
+    if (a.id === exceptArea || !bundleKeys.has(a.id + '|' + b.key)) continue;
+    const r = await bundleRec(a.id + '|' + b.key); if (!r) continue;
+    const off = r.idx[b.slot * 2], len = r.idx[b.slot * 2 + 1]; if (len < 0) continue;
+    return r.blob.slice(off, off + len, r.type);
+  }
+  return null;
+}
+// Downloads: a few at a time across everything, polite to GSI.
+let netFree = DL_CONCURRENCY; const netWait = [];
+async function netFetch(u) {
+  while (netFree <= 0) await new Promise(r => netWait.push(r));
+  netFree--;
+  try { return await fetch(u, { mode: 'cors', cache: 'no-store' }); } finally { netFree++; const w = netWait.shift(); w && w(); }
+}
+// One tile as a Blob (empty: the source has no tile there), or null if it couldn't be had.
+async function getTile(u, areaId, old) {
+  try { const b = await tileFromBundles(u, areaId); if (b) return b; } catch (e) {}
+  if (old) { try { const r = await old.match(u); if (r) { if (r.headers.get('x-empty') === '1') return new Blob([]); const b = await r.blob(); if (b.size) return b; } } catch (e) {} }
+  for (let attempt = 0; attempt < 3 && !(dlAbort && dlAbort.stop); attempt++) {
+    try {
+      const r = await netFetch(u);
+      if (r.ok) { const b = await r.blob(); if (b.size) return b; }
+      else if (r.status === 404) return new Blob([]);   // the source has no tile here (e.g. outside DEM5A coverage)
+    } catch (e) {}
+    await sleep(800 * (attempt + 1));
+  }
+  return null;
+}
+// One small file into the file store; from the old store if it's there, else the network.
+async function getFile(u, fc, old) {
+  let r = null;
+  if (old) { try { r = await old.match(u); } catch (e) {} }
+  if (!r) {
+    for (let attempt = 0; attempt < 3 && !r && !(dlAbort && dlAbort.stop); attempt++) {
+      try { const n = await netFetch(u);
+        if (n.ok) r = new Response(await n.blob(), { headers: { 'Content-Type': n.headers.get('Content-Type') || '' } });
+        else if (n.status === 404) r = new Response('', { headers: { 'x-empty': '1' } });
+      } catch (e) {}
+      if (!r) await sleep(800 * (attempt + 1));
+    }
+  }
+  if (!r) return false;
+  await fc.put(u, r); knownStored.add(u); return true;
+}
+// Fetch every tile of one bundle, then store it in one write. Only a complete bundle is stored.
+async function buildBundle(B, areaId, old, onTile) {
+  const parts = new Array(B.tiles.length); let k = 0, bad = 0;
+  const w = async () => { while (k < B.tiles.length && !dlAbort.stop) { const j = k++; const b = await getTile(B.tiles[j][1], areaId, old); if (b) { parts[j] = b; onTile(1); } else bad++; } };
+  await Promise.all(Array.from({ length: DL_CONCURRENCY }, w));
+  const got = parts.filter(Boolean).length;
+  if (bad || got < B.tiles.length) { onTile(-got); return { ok: false, bad: B.tiles.length - got }; }
+  const idx = new Int32Array(B.n * 2).fill(-1); let off = 0, type = '';
+  B.tiles.forEach(([slot], j) => { const b = parts[j]; idx[slot * 2] = off; idx[slot * 2 + 1] = b.size; off += b.size; if (b.size && !type) type = b.type; });
+  const blob = new Blob(parts.filter(b => b.size), { type: 'application/octet-stream' });
+  await tdb.put({ id: B.id, key: B.key, type, idx, blob, at: Date.now() });
+  bundleKeys.add(B.id); _recs.delete(B.id); tellSW();
+  if (old) await Promise.all(B.tiles.map(([, u]) => old.delete(u).catch(() => {})));   // free the space the old copy used
+  return { ok: true, bytes: blob.size };
 }
 const fmtMB = b => b >= 1e9 ? (b / 1e9 >= 10 ? Math.round(b / 1e9) : (b / 1e9).toFixed(1)) + ' GB' : (b / 1e6 >= 100 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
 
@@ -298,29 +413,31 @@ const areaState = {};   // id -> {total, present, missing, bytes, checked, downl
 async function storedRecord(id) { return (await idb.get('areas', id)) || { id, selected: false, bytes: 0, downloaded: false }; }
 
 async function checkArea(area, onProgress) {
-  const urls = areaUrls(area);
-  const missing = await missingOf(urls, onProgress); const present = urls.length - missing.length;
+  // Tiles: which of the area's bundles are stored (one list read, no per-tile lookups). Files: one lookup each.
+  const keys = await storedBundles(true), { blocks, ntiles } = areaBlocks(area);
+  const missBlocks = blocks.filter(B => !keys.has(B.id)), files = areaFiles(area);
+  const missFiles = await missingOf(files, onProgress);
+  const total = ntiles + files.length, missing = missBlocks.reduce((s, B) => s + B.tiles.length, 0) + missFiles.length, present = total - missing;
   const rec = await storedRecord(area.id);
-  const rec0 = await storedRecord(area.id);
+  if (rec.legacy && !missing) rec.legacy = false;   // repacked
   // Update the record in place: a download running at the same time holds this object and must see the same one.
-  Object.assign(areaState[area.id] ||= {}, { total: urls.length, present, missing: missing.length, checked: Date.now(), wanted: !!(rec0.downloaded || rec0.selected) });
-  rec.lastCheck = { present, total: urls.length, at: Date.now() }; await idb.put('areas', rec);
-  return { present, total: urls.length, missing };
+  Object.assign(areaState[area.id] ||= {}, { total, present, missing, checked: Date.now(), wanted: !!(rec.downloaded || rec.selected), legacy: !!rec.legacy });
+  rec.lastCheck = { present, total, at: Date.now() }; await idb.put('areas', rec);
+  return { present, total, missing, missBlocks, missFiles };
 }
 
-/* Which files are stored: one lookup per file. Never Cache.keys() on the tile store: past about 15,000 entries Chromium
-   refuses it ("Operation too large") and iOS is slow, and all five areas hold over 30,000 files. Files seen stored in
-   this session are remembered (knownStored) so repeat checks are quick; Self-check forgets them and looks again. */
+/* Which small files are stored: one lookup per file (a few hundred). Files seen stored in this session are remembered
+   (knownStored) so repeat checks are quick; Self-check forgets them and looks again. */
 const knownStored = new Set();
 async function missingOf(urls, onProgress, fresh = false) {
-  const c = await caches.open(TILE_CACHE); const missing = []; let i = 0, done = 0;
+  const c = await caches.open(FILE_CACHE); const missing = []; let i = 0, done = 0;
   const worker = async () => {
     while (i < urls.length) {
       const u = urls[i++];
       if (!fresh && knownStored.has(u)) { done++; continue; }
       let hit = null; try { hit = await c.match(u); } catch (e) {}
       if (hit) knownStored.add(u); else { knownStored.delete(u); missing.push(u); }
-      if ((++done & 1023) === 0 && onProgress) onProgress(done, urls.length);
+      if ((++done & 63) === 0 && onProgress) onProgress(done, urls.length);
     }
   };
   await Promise.all(Array.from({ length: 16 }, worker));
@@ -340,22 +457,26 @@ async function checkAll() {
   try { await checking; } finally { checking = null; }
 }
 
-/* At launch: no scan of the store. Each area's state comes from its last check (saved on the phone), then a few random
-   files of each area believed complete are looked up; if any is gone (the phone cleared storage), that area is
-   checked in full. So the map paints and loads tiles at once, however big the store is. */
+/* At launch: mark areas stored the old way (once), then count what's stored. Counting reads the list of bundles
+   and looks up the few hundred small files, so it is quick however much is stored. The old store isn't touched. */
 async function startupCheck() {
-  for (const a of MANIFEST.areas) {
-    const rec = await storedRecord(a.id), total = areaUrls(a).length, lc = rec.lastCheck;
-    // A new build can add files to an area: the old count then shows them as missing.
-    Object.assign(areaState[a.id] ||= {}, { total, present: lc ? Math.min(lc.present, total) : 0, wanted: !!(rec.downloaded || rec.selected) });
+  if (!LS.getItem('bundles1')) {
+    const old = await oldCache();
+    for (const a of MANIFEST.areas) {
+      const rec = await storedRecord(a.id);
+      if (old && (rec.downloaded || (rec.selected && rec.lastCheck && rec.lastCheck.present > overviewUrls().length + 10))) { rec.legacy = true; await idb.put('areas', rec); }
+    }
+    LS.setItem('bundles1', '1');
   }
-  updateWarnings();
-  for (const a of MANIFEST.areas) {
-    const st = areaState[a.id]; if (!st.wanted || st.present !== st.total || st.downloading) continue;
-    const urls = areaUrls(a), sample = Array.from({ length: 24 }, () => urls[Math.floor(Math.random() * urls.length)]);
-    if ((await missingOf(sample, null, true)).length) await checkArea(a);
-  }
-  updateWarnings();
+  await checkAll();
+  await dropOldStore();
+}
+// Delete the old per-tile store once no area needs it.
+async function dropOldStore() {
+  if (!(await oldCache())) return;
+  for (const a of MANIFEST.areas) if ((await storedRecord(a.id)).legacy) return;
+  if (dlAbort) return;
+  _old = null; await caches.delete(OLD_CACHE).catch(() => {});
 }
 
 async function downloadAreas(ids) {
@@ -365,45 +486,30 @@ async function downloadAreas(ids) {
   document.getElementById('st-stop').hidden = false;
   document.getElementById('st-download').disabled = true;
   let wake = null; try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
-  const cache = await caches.open(TILE_CACHE);
+  const fc = await caches.open(FILE_CACHE), old = await oldCache();
   try {
     for (const id of ids) {
       const area = MANIFEST.areas.find(a => a.id === id);
-      const { missing, total, present } = await checkArea(area, (d, t) => setStatus(`Checking what ${area.name} already has: ${Math.round(100 * d / t)}%`)); setStatus('');
+      const chk = await checkArea(area, (d, t) => setStatus(`Checking what ${area.name} already has: ${Math.round(100 * d / t)}%`)); setStatus('');
       const rec = await storedRecord(id);
-      const st = areaState[id]; st.downloading = true; st.present = present; st.total = total;
-      let failed = 0, i = 0;
-      const worker = async () => {
-        while (i < missing.length && !dlAbort.stop) {
-          const u = missing[i++];
-          let ok = false;
-          for (let attempt = 0; attempt < 3 && !ok && !dlAbort.stop; attempt++) {
-            try {
-              const r = await fetch(u, { mode: 'cors', cache: 'no-store' });
-              if (r.ok) {
-                const blob = await r.blob();
-                await cache.put(u, new Response(blob, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } }));
-                rec.bytes += blob.size; ok = true; knownStored.add(u);
-              } else if (r.status === 404) {
-                // The source has no tile here (e.g. outside DEM5A coverage). Store an empty marker so it counts as stored.
-                await cache.put(u, new Response('', { headers: { 'x-empty': '1' } })); ok = true; knownStored.add(u);
-              } else { await sleep(800 * (attempt + 1)); }
-            } catch (e) {
-              if (e && e.name === 'QuotaExceededError') { dlAbort.full = true; dlAbort.stop = true; break; }   // phone storage full: retrying won't help
-              await sleep(800 * (attempt + 1));
-            }
-          }
-          if (ok) st.present++; else failed++;
-          if ((st.present & 31) === 0) { updateAreaRow(area); }
-          // Save progress now and then, so an app closed mid-download still knows what's stored at the next launch.
-          if ((st.present & 255) === 0) { rec.lastCheck = { present: st.present, total, at: Date.now() }; idb.put('areas', rec); }
-        }
-      };
-      await Promise.all(Array.from({ length: DL_CONCURRENCY }, worker));
+      const st = areaState[id]; st.downloading = true; st.present = chk.present; st.total = chk.total;
+      let failed = 0, shown = 0;
+      const tick = (d) => { st.present += d; if (Math.abs(st.present - shown) >= 32) { shown = st.present; updateAreaRow(area); } };
+      // Small files first (lifts & runs, trail map pages, overview tiles).
+      let fi = 0;
+      const fw = async () => { while (fi < chk.missFiles.length && !dlAbort.stop) { const u = chk.missFiles[fi++];
+        try { if (await getFile(u, fc, old)) tick(1); else failed++; } catch (e) { if (e && e.name === 'QuotaExceededError') { dlAbort.full = dlAbort.stop = true; } else failed++; } } };
+      await Promise.all(Array.from({ length: DL_CONCURRENCY }, fw));
+      // Then the tiles, one bundle at a time per worker (two workers, so small bundles don't leave the network idle).
+      let bi = 0;
+      const bw = async () => { while (bi < chk.missBlocks.length && !dlAbort.stop) { const B = chk.missBlocks[bi++];
+        try { const r = await buildBundle(B, id, old, tick); if (r.ok) { rec.bytes = (rec.bytes || 0) + r.bytes; await idb.put('areas', rec); } else failed += r.bad; }
+        catch (e) { if (e && e.name === 'QuotaExceededError') { dlAbort.full = dlAbort.stop = true; } else throw e; } } };
+      await Promise.all([bw(), bw()]);
       st.downloading = false;
       rec.downloaded = true; await idb.put('areas', rec);
       loadOsm();
-      await checkArea(area);
+      await checkArea(area); updateAreaRow(area);
       if (dlAbort.full) { setStatus(`Phone storage is full, so ${area.name} is only partly stored. Free up space (Settings > General > iPhone Storage), then tap Download / resume.`); break; }
       if (dlAbort.stop) break;
       if (failed) setStatus(`${area.name}: ${failed} tiles failed. Tap Download again to retry.`);
@@ -413,27 +519,30 @@ async function downloadAreas(ids) {
     setStatus(`Download stopped (${e && e.message || e}). What's stored is kept: tap Download / resume to carry on.`);
   } finally {
     try { wake && wake.release(); } catch (e) {}
+    for (const id of ids) if (areaState[id]) areaState[id].downloading = false;
     dlAbort = null;
     document.getElementById('st-stop').hidden = true;
     document.getElementById('st-download').disabled = false;
+    await dropOldStore();
     await renderStorage(); updateWarnings();
   }
 }
 
 async function deleteArea(id) {
   const area = MANIFEST.areas.find(a => a.id === id);
+  // A repack takes tiles out of the old store as it goes; another area still stored the old way may rely on this one's bundles.
+  const legacy = []; for (const a of MANIFEST.areas) if (a.id !== id && (await storedRecord(a.id)).legacy) legacy.push(a.name);
+  if (legacy.length) { alert(`First tap Download / resume for ${legacy.join(', ')} (stored the old way), so deleting ${area.name} can't leave a gap in it.`); return; }
   if (!confirm(`Delete stored tiles for ${area.name}?`)) return;
-  const keep = new Set();
-  for (const a of MANIFEST.areas) {
-    if (a.id === id) continue;
-    const r = await storedRecord(a.id);
-    if (r.downloaded) areaUrls(a).forEach(u => keep.add(u));
-  }
-  const cache = await caches.open(TILE_CACHE);
   setStatus('Deleting…');
-  for (const u of areaUrls(area)) if (!keep.has(u)) { await cache.delete(u); knownStored.delete(u); }
-  const rec = await storedRecord(id); rec.downloaded = false; rec.bytes = 0; await idb.put('areas', rec);
-  await checkAll();
+  await tdb.delArea(id); _recs.clear(); await storedBundles(true); tellSW();
+  const keep = new Set();
+  for (const a of MANIFEST.areas) { if (a.id === id) continue; const r = await storedRecord(a.id); if (r.downloaded || r.selected) areaFiles(a).forEach(u => keep.add(u)); }
+  const fc = await caches.open(FILE_CACHE), old = await oldCache();
+  for (const u of areaFiles(area)) if (!keep.has(u)) { await fc.delete(u); knownStored.delete(u); }
+  if (old) for (const u of areaUrls(area)) if (!keep.has(u)) await old.delete(u).catch(() => {});
+  const rec = await storedRecord(id); rec.downloaded = false; rec.legacy = false; rec.bytes = 0; await idb.put('areas', rec);
+  await checkAll(); await dropOldStore();
 }
 
 function setStatus(t) { document.getElementById('st-status').textContent = t; }
@@ -444,6 +553,7 @@ function stateText(a) {
   if (!st || st.total === undefined) return ['…', 'none'];
   if (st.downloading) return [`Downloading ${st.present.toLocaleString()} / ${st.total.toLocaleString()}`, 'none'];
   if (st.present === st.total) return ['Fully stored ✓', 'ok'];
+  if (st.legacy) return ['Stored the old way: still works offline. On wifi, tap Download / resume once to repack it (reuses what is stored)', 'warn'];
   if (st.present === 0 || !st.wanted) return ['Not downloaded', 'none'];
   return [`MISSING ${(st.total - st.present).toLocaleString()} of ${st.total.toLocaleString()} tiles`, 'bad'];
 }
@@ -491,15 +601,18 @@ async function renderStorage() {
 
 async function updateWarnings() {
   // Warn on the main screen if any area the user downloaded or selected is incomplete.
-  const bad = [];
+  const bad = [], old = [];
   for (const a of MANIFEST.areas) {
     const rec = await storedRecord(a.id); const st = areaState[a.id];
+    if (rec.legacy && st && !st.downloading && st.present < st.total) { old.push(a.name); continue; }
     if ((rec.downloaded || rec.selected) && st && st.total !== undefined && st.present < st.total && !st.downloading) bad.push(`${a.name}: ${(st.total - st.present).toLocaleString()} tiles missing`);
   }
   const w = document.getElementById('warnbar');
-  w.hidden = bad.length === 0; w.textContent = bad.length ? '⚠ Offline map incomplete. ' + bad.join('; ') : '';
+  w.hidden = !bad.length && !old.length;
+  w.textContent = [bad.length ? '⚠ Offline map incomplete. ' + bad.join('; ') + '.' : '',
+    old.length ? `Maps update: on wifi, open Offline and tap Download / resume on each area marked "Stored the old way" (${old.length}), once, so the app opens fast. It mostly reuses what is stored; the maps still work until then.` : ''].filter(Boolean).join(' ');
   placeLegend();
-  document.getElementById('storage-badge').hidden = bad.length === 0;
+  document.getElementById('storage-badge').hidden = !bad.length && !old.length;
   checkCoverage();
 }
 
@@ -1165,7 +1278,7 @@ document.addEventListener('click', (e) => { const a = e.target.closest('a[href="
 /* ------------------------------------------------------------ self-check (a one-tap airplane-mode test) */
 async function selfCheck() {
   const out = document.getElementById('sc-out'); out.hidden = false; out.innerHTML = '<p class="small">Checking every stored file…</p>';
-  const tiles = await caches.open(TILE_CACHE);
+  const files = await caches.open(FILE_CACHE);
   const rows = [];
   // App itself: the page, code and map engine must be stored to open with no signal.
   const shell = (await caches.keys()).filter(k => k.startsWith('shell-'));
@@ -1176,19 +1289,33 @@ async function selfCheck() {
   let any = false;
   for (const a of MANIFEST.areas) {
     const rec = await storedRecord(a.id); if (!rec.downloaded && !rec.selected) continue; any = true;
-    const urls = areaUrls(a);
-    const missing = await missingOf(urls, (d, t) => { out.innerHTML = `<p class="small">Checking every stored file: ${a.name}, ${Math.round(100 * d / t)}%</p>`; }, true);
-    const missSet = new Set(missing);
-    const by = {}; for (const u of missing) { const L = Object.keys(a.layers).find(n => { const t = a.layers[n].url; return u.includes(t.split('{z}')[0].replace(/^data\//, '')); }) || (u.includes('/data/osm/') ? 'lifts & runs' : u.includes('/data/trailmaps/') ? 'trail map pages' : 'other'); by[L] = (by[L] || 0) + 1; }
-    // Open a sample of stored tiles to make sure they read back (not just listed).
-    const stored = urls.filter(u => !missSet.has(u)); let broken = 0;
-    for (let i = 0; i < Math.min(40, stored.length); i++) { const u = stored[Math.floor(i * stored.length / 40)]; try { const r = await tiles.match(u); if (!r) broken++; else if (r.headers.get('x-empty') !== '1') { const b = await r.clone().blob(); if (!b.size) broken++; } } catch (e) { broken++; } }
+    knownStored.clear();
+    const chk = await checkArea(a, (d, t) => { out.innerHTML = `<p class="small">Checking every stored file: ${a.name}, ${Math.round(100 * d / t)}%</p>`; });
+    const missing = chk.missing;
+    const by = {};
+    for (const B of chk.missBlocks) by[B.layer] = (by[B.layer] || 0) + B.tiles.length;
+    for (const u of chk.missFiles) { const L = u.includes('/data/osm/') ? 'lifts & runs' : u.includes('/data/trailmaps/') ? 'trail map pages' : 'overview'; by[L] = (by[L] || 0) + 1; }
+    // Open every stored bundle and read a few tiles back from each (not just listed).
+    let broken = 0; const stored = areaBlocks(a).blocks.filter(B => bundleKeys.has(B.id));
+    for (const [k, B] of stored.entries()) {
+      if (!(k & 15)) out.innerHTML = `<p class="small">Reading stored tiles back: ${a.name}, ${Math.round(100 * k / stored.length)}%</p>`;
+      try {
+        const r = await tdb.get(B.id); let end = 0, bad = !r || !r.blob;
+        for (const [slot] of B.tiles) { const len = r.idx[slot * 2 + 1]; if (len < 0) bad = true; else end = Math.max(end, r.idx[slot * 2] + len); }
+        if (!bad && r.blob.size !== end) bad = true;
+        for (const j of [0, B.tiles.length >> 1, B.tiles.length - 1]) { if (bad) break; const slot = B.tiles[j][0], off = r.idx[slot * 2], len = r.idx[slot * 2 + 1];
+          if (len > 0 && (await r.blob.slice(off, off + len).arrayBuffer()).byteLength !== len) bad = true; }
+        if (bad) throw new Error('bad');
+      } catch (e) { broken++; await tdb.del(B.id).catch(() => {}); bundleKeys.delete(B.id); _recs.delete(B.id); tellSW(); }   // removed, so Download / resume fetches it again
+    }
+    const total = chk.total;
     let osm = 'missing';
     const of = (a.files || []).find(f => f.startsWith('data/osm/'));
-    if (of) { try { const r = await tiles.match(BASE + of); if (r) { const fs = (await r.json()).features; const n = k => fs.filter(f => f.properties.kind === k).length; osm = `${n('lift')} lifts, ${n('run')} runs, ${n('ski_area')} outline${n('ski_area') === 1 ? '' : 's'}`; } } catch (e) { osm = 'unreadable'; } }
-    const ok = !missing.length && !broken && osm !== 'missing' && osm !== 'unreadable';
+    if (of) { try { const r = await files.match(BASE + of); if (r) { const fs = (await r.json()).features; const n = k => fs.filter(f => f.properties.kind === k).length; osm = `${n('lift')} lifts, ${n('run')} runs, ${n('ski_area')} outline${n('ski_area') === 1 ? '' : 's'}`; } } catch (e) { osm = 'unreadable'; } }
+    const ok = !missing && !broken && osm !== 'missing' && osm !== 'unreadable';
+    if (!ok && !broken && rec.legacy) { rows.push(`<li class="warn"><b>${a.name}</b>: stored the old way, so not checked here. It still works offline; on wifi tap Download / resume once to repack it, then Self-check again.</li>`); continue; }
     const miss = Object.entries(by).map(([k, v]) => `${v.toLocaleString()} ${k}`).join(', ');
-    rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + urls.length.toLocaleString() + ' files stored ✓' : `MISSING ${missing.length.toLocaleString()} of ${urls.length.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored file(s) unreadable` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
+    rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + total.toLocaleString() + ' tiles and files stored ✓' : `MISSING ${missing.toLocaleString()} of ${total.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored bundle(s) unreadable` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
   }
   if (!any) rows.push('<li class="bad">No areas downloaded yet.</li>');
   // Official trail maps: built-in pages are checked with each area above; here, maps added on this phone and coverage.
