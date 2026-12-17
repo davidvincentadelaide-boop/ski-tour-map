@@ -119,12 +119,12 @@ async function selfCheck(page) {
   R.weakSignal = { opened: weak.ok, seconds: weak.secs, flyIn: weak.fly };
   await ctx.close(); hang.close(); await sleep(300);
 
-  // 6. low storage: online again, but the phone refuses to store more after a few bundles
+  // 6. low storage: online again, but the phone refuses to store more after 200 tiles
   server = serve(); await sleep(1000);
   ctx = await chromium.launchPersistentContext(dir, { ...IPHONE, args, geolocation: { latitude: 36.6973, longitude: 137.806, accuracy: 6 } });
-  // Small files go to Cache Storage, map tiles to IndexedDB bundles: refuse both once a few are stored.
+  // Small files go to Cache Storage, map tiles to IndexedDB: refuse both once a few are stored.
   await ctx.addInitScript(() => { const put = Cache.prototype.put; let n = 0; Cache.prototype.put = function (...a) { if (++n > 400 && !String(a[0].url || a[0]).includes('/shell-')) return Promise.reject(new DOMException('Quota exceeded', 'QuotaExceededError')); return put.apply(this, a); };
-    const iput = IDBObjectStore.prototype.put; let m = 0; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'bundles' && ++m > 5) throw new DOMException('Quota exceeded', 'QuotaExceededError'); return iput.apply(this, a); }; });
+    const iput = IDBObjectStore.prototype.put; let m = 0; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'tiles' && ++m > 200) throw new DOMException('Quota exceeded', 'QuotaExceededError'); return iput.apply(this, a); }; });
   errs = [];
   ({ page } = await open(ctx, errs));
   await page.click('#btn-storage'); await page.waitForSelector('.area[data-id="madarao-tangram"]');

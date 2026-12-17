@@ -1,7 +1,7 @@
 /* Service worker: app shell precache + offline tile serving from the bundled tile store. */
-const VERSION = 'shell-20261217022529';
+const VERSION = 'shell-20261217104631';
 const TILE_CACHE = 'tiles-v1';
-const ASSET_V = '20261217022529';  // same value as the ?v= on style.css and app.js in index.html
+const ASSET_V = '20261217104631';  // same value as the ?v= on style.css and app.js in index.html
 const SHELL = [
   './', 'index.html', `app.js?v=${ASSET_V}`, `style.css?v=${ASSET_V}`, 'manifest.webmanifest',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
@@ -24,8 +24,11 @@ const isTile = (u) => u.hostname === 'cyberjapandata.gsi.go.jp' || u.pathname.in
 // Weak mountain signal can leave a request hanging for a minute. Give the network a few seconds, then use storage.
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
-/* Map tiles are stored in bundles (IndexedDB 'skimap-tiles', see app.js): one record per area, layer, zoom and block of
-   16 x 16 tiles (8 x 8 from z17), with an index of where each tile sits in the record's Blob. */
+/* Map tiles are stored one record per tile, bytes as an ArrayBuffer (IndexedDB store 'tiles', key
+   'layer/z/x/y', database 'skimap-tiles2'; see app.js). Build 20261217022529 stored blocks of tiles in Blobs (database
+   'skimap-tiles', store 'bundles'); those are still
+   read until an area is repacked, but each tile is read in full before it is served, and one that won't read back
+   (seen on iPhone [?]) falls through to the other stores and the network instead of reaching the map broken. */
 function tileOf(u) {
   let m = u.hostname === 'cyberjapandata.gsi.go.jp' && /^\/xyz\/([^/]+)\/(\d+)\/(\d+)\/(\d+)\.\w+$/.exec(u.pathname);
   if (m) return { layer: m[1], z: +m[2], x: +m[3], y: +m[4] };
@@ -33,35 +36,58 @@ function tileOf(u) {
   return m ? { layer: 'contours', z: +m[1], x: +m[2], y: +m[3] } : null;
 }
 function blockOf(t) { const s = t.z >= 17 ? 3 : 4, w = 1 << s; return { key: `${t.layer}|${t.z}|${t.x >> s}|${t.y >> s}`, slot: (t.x & (w - 1)) + (t.y & (w - 1)) * w }; }
-let dbp = null;
-const openDb = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('skimap-tiles', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('bundles', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => { dbp = null; rej(r.error); }; }));
-const dbReq = async (fn) => { const db = await openDb(); return new Promise((res, rej) => { const q = fn(db.transaction('bundles').objectStore('bundles')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
-let index = null, indexAt = 0, indexP = null;   // block key -> ids of the bundles that cover it (one per area)
+const TYPES = { jpg: 'image/jpeg', png: 'image/png', pbf: 'application/x-protobuf' };
+let dbp = null, v1p = null, v1gone = false;
+const openDb = () => dbp || (dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('skimap-tiles2', 1);
+  r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('tiles'); db.createObjectStore('done', { keyPath: 'id' }); };   // same in app.js
+  r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };
+  r.onerror = () => { dbp = null; rej(r.error); };
+}));
+// The old-format database, at whatever version it has; never created or upgraded here. Null once it's gone.
+const openV1 = () => v1gone ? Promise.resolve(null) : v1p || (v1p = new Promise((res) => {
+  let r; try { r = indexedDB.open('skimap-tiles'); } catch (e) { return res(null); }
+  r.onupgradeneeded = () => { try { r.transaction.abort(); } catch (e) {} };
+  r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); v1p = null; v1gone = true; index = null; };   // being deleted: done with it
+    if (!db.objectStoreNames.contains('bundles')) { db.close(); return res(null); } res(db); };
+  r.onerror = () => res(null);
+}));
+const dbReq = async (store, fn) => { const db = await (store === 'bundles' ? openV1() : openDb()); if (!db) return undefined;
+  return new Promise((res, rej) => { const q = fn(db.transaction(store).objectStore(store)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
+const empty404 = () => new Response('', { status: 404, headers: { 'x-empty': '1' } });
+async function fromTiles(t, url) {
+  const v = await dbReq('tiles', s => s.get(`${t.layer}/${t.z}/${t.x}/${t.y}`));
+  if (!(v instanceof ArrayBuffer)) return null;
+  if (!v.byteLength) return empty404();
+  return new Response(v, { headers: { 'Content-Type': TYPES[url.pathname.split('.').pop()] || 'application/octet-stream' } });
+}
+// Old-format bundles: block key -> ids (one per area). Empty once every area is repacked.
+let index = null, indexAt = 0, indexP = null;
 function loadIndex() {
-  return indexP || (indexP = dbReq(s => s.getAllKeys()).then(keys => {
+  return indexP || (indexP = dbReq('bundles', s => s.getAllKeys()).then((keys = []) => {
     const m = new Map(); for (const k of keys) { const bk = k.slice(k.indexOf('|') + 1); if (!m.has(bk)) m.set(bk, []); m.get(bk).push(k); }
     index = m; indexAt = Date.now();
   }).finally(() => { indexP = null; }));
 }
-const recs = new Map();   // the last few bundles read (their Blobs aren't read, only sliced)
-async function getRec(id) {
-  if (recs.has(id)) { const r = recs.get(id); recs.delete(id); recs.set(id, r); return r; }
-  const r = await dbReq(s => s.get(id)); recs.set(id, r); if (recs.size > 12) recs.delete(recs.keys().next().value); return r;
-}
+const recs = new Map();
 self.addEventListener('message', (e) => { if (e.data === 'bundles') { index = null; recs.clear(); } });
-async function fromBundles(url) {
-  const t = tileOf(url); if (!t) return null;
+async function fromBundles(t, url) {
   const b = blockOf(t);
   if (!index) await loadIndex();
-  let ids = index.get(b.key);
-  if (!ids && Date.now() - indexAt > 10000) { await loadIndex(); ids = index.get(b.key); }   // stored since the list was read
-  for (const id of ids || []) {
-    const r = await getRec(id); if (!r) continue;
-    const off = r.idx[b.slot * 2], len = r.idx[b.slot * 2 + 1];
-    if (len < 0) continue;   // not part of that area
-    if (len === 0) return new Response('', { status: 404, headers: { 'x-empty': '1' } });
-    return new Response(r.blob.slice(off, off + len, r.type), { headers: { 'Content-Type': r.type || 'application/octet-stream' } });
+  if (!index.size) return null;
+  for (const id of index.get(b.key) || []) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        let r = attempt ? null : recs.get(id);
+        if (!r) { r = await dbReq('bundles', s => s.get(id)); if (!r) break; recs.set(id, r); if (recs.size > 6) recs.delete(recs.keys().next().value); }
+        const off = r.idx[b.slot * 2], len = r.idx[b.slot * 2 + 1];
+        if (len < 0) break;   // not part of that area
+        if (len === 0) return empty404();
+        const buf = await r.blob.slice(off, off + len).arrayBuffer();   // read it all now: a failed read is caught here
+        if (buf.byteLength !== len) throw new Error('short read');
+        return new Response(buf, { headers: { 'Content-Type': r.type || TYPES[url.pathname.split('.').pop()] || 'application/octet-stream' } });
+      } catch (e) { recs.delete(id); }
+    }
   }
   return null;
 }
@@ -73,7 +99,11 @@ async function fromOld(req) {
   return (await caches.open(TILE_CACHE)).match(req.url);
 }
 async function stored(req, url) {
-  try { const r = await fromBundles(url); if (r) return r; } catch (e) {}
+  const t = tileOf(url);
+  if (t) {
+    try { const r = await fromTiles(t, url); if (r) return r; } catch (e) {}
+    try { const r = await fromBundles(t, url); if (r) return r; } catch (e) {}
+  }
   try { const r = await (await caches.open(FILE_CACHE)).match(req.url); if (r) return r; } catch (e) {}
   try { return await fromOld(req); } catch (e) { return undefined; }
 }

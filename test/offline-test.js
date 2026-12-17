@@ -60,7 +60,11 @@ function serve() {
   console.log(`download took ${((Date.now() - t0) / 60e3).toFixed(1)} min`);
   const usage = await page.evaluate(async () => (await navigator.storage.estimate()).usage);
   console.log('storage usage', (usage / 1e6).toFixed(1), 'MB');
-  const bundles = await page.evaluate(async () => { const ks = [...await storedBundles(true)]; let bytes = 0, max = 0; for (const k of ks) { const r = await tdb.get(k); bytes += r.blob.size; max = Math.max(max, r.blob.size); } return { count: ks.length, mb: +(bytes / 1e6).toFixed(1), largestMb: +(max / 1e6).toFixed(1) }; });
+  const bundles = await page.evaluate(async () => { const blocks = (await storedBlocks(true)).size;
+    const db = await new Promise(r => { const q = indexedDB.open('skimap-tiles2'); q.onsuccess = () => r(q.result); });
+    const { tiles, bytes } = await new Promise(r => { let tiles = 0, bytes = 0; const c = db.transaction('tiles').objectStore('tiles').openCursor();
+      c.onsuccess = () => { const cur = c.result; if (!cur) return r({ tiles, bytes }); tiles++; bytes += cur.value.byteLength; cur.continue(); }; });
+    db.close(); return { blocks, tiles, mb: +(bytes / 1e6).toFixed(1) }; });
   console.log('bundles', JSON.stringify(bundles));
   await page.click('[data-close=storage]');
 

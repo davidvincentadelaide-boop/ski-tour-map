@@ -1,4 +1,4 @@
-window.APP_BUILD = '20261217022529';  // must match index.html and style.css (build/bump-version.sh)
+window.APP_BUILD = '20261217104631';  // must match index.html and style.css (build/bump-version.sh)
 /* Ski Tour Map: offline GSI map with vector contours, GPS, downloads and lines. */
 'use strict';
 
@@ -288,17 +288,21 @@ async function prefetchOverview(limitMs) {
   if (limitMs) await Promise.race([all, sleep(limitMs)]); else await all;
 }
 
-/* ------------------------------------------------------------ bundled tile store
-   Map tiles are packed into bundles: one IndexedDB record per area, layer, zoom and block of 16 x 16 tiles (8 x 8 from
-   z17), about 800 records in all instead of 33,000 Cache Storage files. iOS was slow to open the app with the big
-   file store; a few hundred records open quickly. A record holds an index (offset and length of each tile; -1 = not
-   in this area, 0 = the source has no tile there) and one Blob with the tiles end to end. The service worker reads a
-   tile by slicing the Blob, which reads only those bytes.
-   Builds before 17 Dec 2026 kept one Cache Storage entry per tile (tiles-v1). Those maps keep working until the
-   area is repacked: a download takes each tile from there first, so it needs little or no internet, and deletes the
-   old entries as it goes. When no area is left in the old format, the old store is deleted. */
+/* ------------------------------------------------------------ tile store
+   Map tiles live in one IndexedDB database, 'skimap-tiles2': store 'tiles' holds one record per tile, its bytes as an
+   ArrayBuffer (key 'layer/z/x/y'; an empty buffer = the source has no tile there), and store 'done' holds one small
+   record per area and block of 16 x 16 tiles (8 x 8 from z17), written in the same transaction as that block's tiles,
+   so a block is stored whole or not at all. Checks count the 'done' records (about 800), never the tiles; tiles shared
+   by two areas are stored once. One database is one file set for the phone to open, not 33,000 files.
+   Older stores, still read until an area is repacked:
+   - tiles-v1 (builds before 17 Dec 2026): one Cache Storage entry per tile. Slow for iOS to open with every area stored.
+   - database 'skimap-tiles', store 'bundles' (build 20261217022529 only): a block's tiles end to end in one Blob. iPhone failed to read some tiles
+     back from those Blobs [?], so maps came out patchy (blurry squares, missing contours) even online.
+   Download / resume repacks an area: each tile comes from the new store, an old store (if it reads back) or the
+   network, and the old copy is removed once its block is written. The old Cache Storage store is deleted when no
+   area needs it. */
 const FILE_CACHE = 'files-v2';   // small files, one entry each: lifts & runs, trail map pages, overview tiles
-const OLD_CACHE = TILE_CACHE;    // the old per-tile store
+const OLD_CACHE = TILE_CACHE;    // the old per-tile Cache Storage store
 function tileOf(u) {
   let m = u.startsWith(GSI) && /\/xyz\/([^/]+)\/(\d+)\/(\d+)\/(\d+)\.\w+$/.exec(u);
   if (m) return { layer: m[1], z: +m[2], x: +m[3], y: +m[4] };
@@ -306,23 +310,63 @@ function tileOf(u) {
   return m ? { layer: 'contours', z: +m[1], x: +m[2], y: +m[3] } : null;
 }
 function blockOf(t) { const s = t.z >= 17 ? 3 : 4, w = 1 << s; return { key: `${t.layer}|${t.z}|${t.x >> s}|${t.y >> s}`, slot: (t.x & (w - 1)) + (t.y & (w - 1)) * w, n: w * w }; }
+const tileKey = (t) => `${t.layer}/${t.z}/${t.x}/${t.y}`;
 const tdb = (() => {
-  let dbp;
-  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('skimap-tiles', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('bundles', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
-  const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
-    const t = db.transaction('bundles', mode); const q = fn(t.objectStore('bundles'));
-    t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = (e) => { e && e.preventDefault && e.preventDefault(); rej(t.error || (q && q.error) || new Error('storage write failed')); }; }); };
-  return { keys: () => run('readonly', s => s.getAllKeys()), get: id => run('readonly', s => s.get(id)), put: v => run('readwrite', s => s.put(v)),
-    del: id => run('readwrite', s => s.delete(id)),
-    delArea: id => run('readwrite', s => s.delete(IDBKeyRange.bound(id + '|', id + '|\uffff'))) };
+  // A new database, not an upgrade of the old one: an old service worker still holding the old database open would
+  // block an upgrade, and with it every tile, until it let go.
+  let dbp, v1p;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('skimap-tiles2', 1);
+    r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('tiles'); db.createObjectStore('done', { keyPath: 'id' }); };   // same in sw.js
+    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };
+    r.onerror = () => { dbp = null; rej(r.error); };
+  }));
+  // The old-format database (build 20261217022529), opened at whatever version it has, never created or upgraded.
+  const openV1 = () => v1p || (v1p = new Promise((res) => {
+    let r; try { r = indexedDB.open('skimap-tiles'); } catch (e) { return res(null); }
+    r.onupgradeneeded = () => { try { r.transaction.abort(); } catch (e) {} };   // not on this phone: don't create it
+    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); v1p = null; };
+      if (!db.objectStoreNames.contains('bundles')) { db.close(); return res(null); } res(db); };
+    r.onerror = () => res(null);
+  }));
+  const txRun = (db, stores, mode, fn) => new Promise((res, rej) => {
+    const t = db.transaction(stores, mode); const q = fn(t);
+    t.oncomplete = () => res(q instanceof IDBRequest ? q.result : q);
+    t.onerror = t.onabort = (e) => { e && e.preventDefault && e.preventDefault(); rej(t.error || (q instanceof IDBRequest && q.error) || new Error('storage write failed')); }; });
+  // fn gets the transaction; its return value (an IDBRequest's result, or anything filled in by the time the
+  // transaction completes) is what the promise gives.
+  const run = async (stores, mode, fn) => txRun(await open(), stores, mode, fn);
+  const runV1 = async (mode, fn, none) => { const db = await openV1(); return db ? txRun(db, 'bundles', mode, fn) : none; };
+  return {
+    doneKeys: () => run('done', 'readonly', t => t.objectStore('done').getAllKeys()),
+    v1Keys: () => runV1('readonly', t => t.objectStore('bundles').getAllKeys(), []),
+    v1Get: (id) => runV1('readonly', t => t.objectStore('bundles').get(id), undefined),
+    v1Del: (range) => runV1('readwrite', t => t.objectStore('bundles').delete(range), undefined),
+    getTiles: (keys) => run('tiles', 'readonly', t => { const s = t.objectStore('tiles'), out = new Array(keys.length);
+      keys.forEach((k, i) => { s.get(k).onsuccess = (e) => { out[i] = e.target.result; }; }); return out; }),
+    hasTiles: (keys) => run('tiles', 'readonly', t => { const s = t.objectStore('tiles'), out = new Array(keys.length);
+      keys.forEach((k, i) => { s.count(k).onsuccess = (e) => { out[i] = e.target.result > 0; }; }); return out; }),
+    // One block: its new tiles and its 'done' record in one step. Then its old-format bundle, if any, goes.
+    putBlock: async (id, entries) => { await run(['tiles', 'done'], 'readwrite', t => { const s = t.objectStore('tiles');
+      for (const [k, buf] of entries) s.put(buf, k); t.objectStore('done').put({ id, at: Date.now() }); });
+      await runV1('readwrite', t => t.objectStore('bundles').delete(id)).catch(() => {}); },
+    delDone: (id) => run('done', 'readwrite', t => t.objectStore('done').delete(id)),
+    delArea: async (id, tileKeys) => { const r = IDBKeyRange.bound(id + '|', id + '|\uffff');
+      await run(['tiles', 'done'], 'readwrite', t => { t.objectStore('done').delete(r); const s = t.objectStore('tiles'); for (const k of tileKeys) s.delete(k); });
+      await runV1('readwrite', t => t.objectStore('bundles').delete(r)).catch(() => {}); },
+    // Once no old-format bundle is left, remove the old database (it waits until nothing holds it open).
+    dropV1: async () => { const db = await openV1(); if (!db) return; db.close(); v1p = Promise.resolve(null); try { indexedDB.deleteDatabase('skimap-tiles'); } catch (e) {} },
+  };
 })();
-let bundleKeys = null;   // ids of the stored bundles
-async function storedBundles(fresh) { if (!bundleKeys || fresh) bundleKeys = new Set(await tdb.keys()); return bundleKeys; }
+let doneKeys = null, v1Keys = new Set();   // stored blocks; old-format bundles still on the phone
+async function storedBlocks(fresh) {
+  if (!doneKeys || fresh) { const [d, v] = await Promise.all([tdb.doneKeys(), tdb.v1Keys()]); doneKeys = new Set(d); v1Keys = new Set(v); }
+  return doneKeys;
+}
 const tellSW = () => { try { navigator.serviceWorker && navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage('bundles'); } catch (e) {} };
-let _old;   // the old store, if this phone still has it (null once deleted)
+let _old;   // the old Cache Storage store, if this phone still has it (null once deleted)
 async function oldCache() { if (_old === undefined) _old = (await caches.has(OLD_CACHE).catch(() => false)) ? await caches.open(OLD_CACHE) : null; return _old; }
-// An area's tiles grouped by bundle (fixed per build), and its small files (trail map pages are added at launch).
+// An area's tiles grouped by block (fixed per build), and its small files (trail map pages are added at launch).
 const _blocks = {};
 function areaBlocks(area) {
   if (_blocks[area.id]) return _blocks[area.id];
@@ -330,25 +374,29 @@ function areaBlocks(area) {
   for (const [name, L] of Object.entries(area.layers)) {
     const tpl = name === 'contours' ? BASE + L.url : L.url;
     for (const [z, y, x0, x1] of L.runs) for (let x = x0; x <= x1; x++) {
-      const u = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y), b = blockOf(tileOf(u));
-      let B = m.get(b.key); if (!B) m.set(b.key, B = { id: area.id + '|' + b.key, key: b.key, layer: name, n: b.n, tiles: [] });
-      B.tiles.push([b.slot, u]);
+      const u = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y), t = tileOf(u), b = blockOf(t);
+      let B = m.get(b.key); if (!B) m.set(b.key, B = { id: area.id + '|' + b.key, key: b.key, layer: name, tiles: [] });
+      B.tiles.push([b.slot, u, tileKey(t)]);
     }
   }
   const blocks = [...m.values()];
   return _blocks[area.id] = { blocks, ntiles: blocks.reduce((s, B) => s + B.tiles.length, 0) };
 }
 const areaFiles = (area) => [...(area.files || []).map(f => BASE + f), ...overviewUrls()];
-// A tile already in another area's bundle (areas overlap a little): copy it rather than download it again.
-const _recs = new Map();
-async function bundleRec(id) { if (_recs.has(id)) return _recs.get(id); const r = await tdb.get(id); _recs.set(id, r); if (_recs.size > 6) _recs.delete(_recs.keys().next().value); return r; }
-async function tileFromBundles(u, exceptArea) {
+const isLegacy = (area, rec) => !!(rec && rec.legacy) || [...v1Keys].some(k => k.startsWith(area.id + '|'));
+// A tile from an old-format bundle of any area, read in full (null if there's none or it won't read back).
+const _v1 = new Map();
+async function tileFromV1(u) {
   const b = blockOf(tileOf(u));
   for (const a of MANIFEST.areas) {
-    if (a.id === exceptArea || !bundleKeys.has(a.id + '|' + b.key)) continue;
-    const r = await bundleRec(a.id + '|' + b.key); if (!r) continue;
-    const off = r.idx[b.slot * 2], len = r.idx[b.slot * 2 + 1]; if (len < 0) continue;
-    return r.blob.slice(off, off + len, r.type);
+    const id = a.id + '|' + b.key; if (!v1Keys.has(id)) continue;
+    try {
+      let r = _v1.get(id); if (!r) { r = await tdb.v1Get(id); _v1.set(id, r); if (_v1.size > 6) _v1.delete(_v1.keys().next().value); }
+      if (!r) continue;
+      const off = r.idx[b.slot * 2], len = r.idx[b.slot * 2 + 1]; if (len < 0) continue;
+      const buf = await r.blob.slice(off, off + len).arrayBuffer();
+      if (buf.byteLength === len) return buf;
+    } catch (e) { _v1.delete(id); }
   }
   return null;
 }
@@ -359,15 +407,15 @@ async function netFetch(u) {
   netFree--;
   try { return await fetch(u, { mode: 'cors', cache: 'no-store' }); } finally { netFree++; const w = netWait.shift(); w && w(); }
 }
-// One tile as a Blob (empty: the source has no tile there), or null if it couldn't be had.
-async function getTile(u, areaId, old) {
-  try { const b = await tileFromBundles(u, areaId); if (b) return b; } catch (e) {}
-  if (old) { try { const r = await old.match(u); if (r) { if (r.headers.get('x-empty') === '1') return new Blob([]); const b = await r.blob(); if (b.size) return b; } } catch (e) {} }
+// One tile's bytes (an empty buffer: the source has no tile there), or null if it couldn't be had.
+async function getTile(u, old) {
+  const b = await tileFromV1(u); if (b) return b;
+  if (old) { try { const r = await old.match(u); if (r) { if (r.headers.get('x-empty') === '1') return new ArrayBuffer(0); const buf = await r.arrayBuffer(); if (buf.byteLength) return buf; } } catch (e) {} }
   for (let attempt = 0; attempt < 3 && !(dlAbort && dlAbort.stop); attempt++) {
     try {
       const r = await netFetch(u);
-      if (r.ok) { const b = await r.blob(); if (b.size) return b; }
-      else if (r.status === 404) return new Blob([]);   // the source has no tile here (e.g. outside DEM5A coverage)
+      if (r.ok) { const buf = await r.arrayBuffer(); if (buf.byteLength) return buf; }
+      else if (r.status === 404) return new ArrayBuffer(0);   // the source has no tile here (e.g. outside DEM5A coverage)
     } catch (e) {}
     await sleep(800 * (attempt + 1));
   }
@@ -389,20 +437,19 @@ async function getFile(u, fc, old) {
   if (!r) return false;
   await fc.put(u, r); knownStored.add(u); return true;
 }
-// Fetch every tile of one bundle, then store it in one write. Only a complete bundle is stored.
-async function buildBundle(B, areaId, old, onTile) {
-  const parts = new Array(B.tiles.length); let k = 0, bad = 0;
-  const w = async () => { while (k < B.tiles.length && !dlAbort.stop) { const j = k++; const b = await getTile(B.tiles[j][1], areaId, old); if (b) { parts[j] = b; onTile(1); } else bad++; } };
+// Fetch every tile of one block not already stored (another area may share it), then store them in one step.
+async function buildBlock(B, old, onTile) {
+  const have = await tdb.hasTiles(B.tiles.map(t => t[2]));
+  const todo = B.tiles.filter((t, i) => !have[i]); onTile(B.tiles.length - todo.length);
+  const got = new Array(todo.length); let k = 0, bad = 0;
+  const w = async () => { while (k < todo.length && !dlAbort.stop) { const j = k++; const buf = await getTile(todo[j][1], old); if (buf) { got[j] = buf; onTile(1); } else bad++; } };
   await Promise.all(Array.from({ length: DL_CONCURRENCY }, w));
-  const got = parts.filter(Boolean).length;
-  if (bad || got < B.tiles.length) { onTile(-got); return { ok: false, bad: B.tiles.length - got }; }
-  const idx = new Int32Array(B.n * 2).fill(-1); let off = 0, type = '';
-  B.tiles.forEach(([slot], j) => { const b = parts[j]; idx[slot * 2] = off; idx[slot * 2 + 1] = b.size; off += b.size; if (b.size && !type) type = b.type; });
-  const blob = new Blob(parts.filter(b => b.size), { type: 'application/octet-stream' });
-  await tdb.put({ id: B.id, key: B.key, type, idx, blob, at: Date.now() });
-  bundleKeys.add(B.id); _recs.delete(B.id); tellSW();
+  const n = got.filter(Boolean).length;
+  if (bad || n < todo.length) { onTile(-(n + B.tiles.length - todo.length)); return { ok: false, bad: todo.length - n }; }
+  await tdb.putBlock(B.id, todo.map((t, j) => [t[2], got[j]]));
+  doneKeys.add(B.id); v1Keys.delete(B.id); _v1.delete(B.id); tellSW();
   if (old) await Promise.all(B.tiles.map(([, u]) => old.delete(u).catch(() => {})));   // free the space the old copy used
-  return { ok: true, bytes: blob.size };
+  return { ok: true, bytes: got.reduce((s, b) => s + b.byteLength, 0) };
 }
 const fmtMB = b => b >= 1e9 ? (b / 1e9 >= 10 ? Math.round(b / 1e9) : (b / 1e9).toFixed(1)) + ' GB' : (b / 1e6 >= 100 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
 
@@ -414,14 +461,14 @@ async function storedRecord(id) { return (await idb.get('areas', id)) || { id, s
 
 async function checkArea(area, onProgress) {
   // Tiles: which of the area's bundles are stored (one list read, no per-tile lookups). Files: one lookup each.
-  const keys = await storedBundles(true), { blocks, ntiles } = areaBlocks(area);
+  const keys = await storedBlocks(true), { blocks, ntiles } = areaBlocks(area);
   const missBlocks = blocks.filter(B => !keys.has(B.id)), files = areaFiles(area);
   const missFiles = await missingOf(files, onProgress);
   const total = ntiles + files.length, missing = missBlocks.reduce((s, B) => s + B.tiles.length, 0) + missFiles.length, present = total - missing;
   const rec = await storedRecord(area.id);
   if (rec.legacy && !missing) rec.legacy = false;   // repacked
   // Update the record in place: a download running at the same time holds this object and must see the same one.
-  Object.assign(areaState[area.id] ||= {}, { total, present, missing, checked: Date.now(), wanted: !!(rec.downloaded || rec.selected), legacy: !!rec.legacy });
+  Object.assign(areaState[area.id] ||= {}, { total, present, missing, checked: Date.now(), wanted: !!(rec.downloaded || rec.selected), legacy: !!missing && isLegacy(area, rec) });
   rec.lastCheck = { present, total, at: Date.now() }; await idb.put('areas', rec);
   return { present, total, missing, missBlocks, missFiles };
 }
@@ -473,6 +520,7 @@ async function startupCheck() {
 }
 // Delete the old per-tile store once no area needs it.
 async function dropOldStore() {
+  if (!v1Keys.size && !dlAbort) tdb.dropV1().catch(() => {});
   if (!(await oldCache())) return;
   for (const a of MANIFEST.areas) if ((await storedRecord(a.id)).legacy) return;
   if (dlAbort) return;
@@ -503,7 +551,7 @@ async function downloadAreas(ids) {
       // Then the tiles, one bundle at a time per worker (two workers, so small bundles don't leave the network idle).
       let bi = 0;
       const bw = async () => { while (bi < chk.missBlocks.length && !dlAbort.stop) { const B = chk.missBlocks[bi++];
-        try { const r = await buildBundle(B, id, old, tick); if (r.ok) { rec.bytes = (rec.bytes || 0) + r.bytes; await idb.put('areas', rec); } else failed += r.bad; }
+        try { const r = await buildBlock(B, old, tick); if (r.ok) { rec.bytes = (rec.bytes || 0) + r.bytes; await idb.put('areas', rec); } else failed += r.bad; }
         catch (e) { if (e && e.name === 'QuotaExceededError') { dlAbort.full = dlAbort.stop = true; } else throw e; } } };
       await Promise.all([bw(), bw()]);
       st.downloading = false;
@@ -530,17 +578,22 @@ async function downloadAreas(ids) {
 
 async function deleteArea(id) {
   const area = MANIFEST.areas.find(a => a.id === id);
-  // A repack takes tiles out of the old store as it goes; another area still stored the old way may rely on this one's bundles.
-  const legacy = []; for (const a of MANIFEST.areas) if (a.id !== id && (await storedRecord(a.id)).legacy) legacy.push(a.name);
-  if (legacy.length) { alert(`First tap Download / resume for ${legacy.join(', ')} (stored the old way), so deleting ${area.name} can't leave a gap in it.`); return; }
   if (!confirm(`Delete stored tiles for ${area.name}?`)) return;
   setStatus('Deleting…');
-  await tdb.delArea(id); _recs.clear(); await storedBundles(true); tellSW();
-  const keep = new Set();
-  for (const a of MANIFEST.areas) { if (a.id === id) continue; const r = await storedRecord(a.id); if (r.downloaded || r.selected) areaFiles(a).forEach(u => keep.add(u)); }
+  // Keep every tile and file another area still uses (stored, ticked, or still in an old format).
+  await storedBlocks(true);
+  const keepT = new Set(), keepF = new Set();
+  for (const a of MANIFEST.areas) {
+    if (a.id === id) continue; const r = await storedRecord(a.id);
+    if (!(r.downloaded || r.selected || isLegacy(a, r))) continue;
+    for (const B of areaBlocks(a).blocks) for (const t of B.tiles) keepT.add(t[2]);
+    areaFiles(a).forEach(u => keepF.add(u));
+  }
+  const gone = []; for (const B of areaBlocks(area).blocks) for (const t of B.tiles) if (!keepT.has(t[2])) gone.push(t[2]);
+  await tdb.delArea(id, gone); await storedBlocks(true); _v1.clear(); tellSW();
   const fc = await caches.open(FILE_CACHE), old = await oldCache();
-  for (const u of areaFiles(area)) if (!keep.has(u)) { await fc.delete(u); knownStored.delete(u); }
-  if (old) for (const u of areaUrls(area)) if (!keep.has(u)) await old.delete(u).catch(() => {});
+  for (const u of areaFiles(area)) if (!keepF.has(u)) { await fc.delete(u); knownStored.delete(u); }
+  if (old) for (const u of areaUrls(area)) if (!keepT.has((tileOf(u) && tileKey(tileOf(u))) || '') && !keepF.has(u)) await old.delete(u).catch(() => {});
   const rec = await storedRecord(id); rec.downloaded = false; rec.legacy = false; rec.bytes = 0; await idb.put('areas', rec);
   await checkAll(); await dropOldStore();
 }
@@ -604,7 +657,7 @@ async function updateWarnings() {
   const bad = [], old = [];
   for (const a of MANIFEST.areas) {
     const rec = await storedRecord(a.id); const st = areaState[a.id];
-    if (rec.legacy && st && !st.downloading && st.present < st.total) { old.push(a.name); continue; }
+    if (st && st.legacy && !st.downloading && st.present < st.total) { old.push(a.name); continue; }
     if ((rec.downloaded || rec.selected) && st && st.total !== undefined && st.present < st.total && !st.downloading) bad.push(`${a.name}: ${(st.total - st.present).toLocaleString()} tiles missing`);
   }
   const w = document.getElementById('warnbar');
@@ -1291,31 +1344,38 @@ async function selfCheck() {
     const rec = await storedRecord(a.id); if (!rec.downloaded && !rec.selected) continue; any = true;
     knownStored.clear();
     const chk = await checkArea(a, (d, t) => { out.innerHTML = `<p class="small">Checking every stored file: ${a.name}, ${Math.round(100 * d / t)}%</p>`; });
-    const missing = chk.missing;
-    const by = {};
-    for (const B of chk.missBlocks) by[B.layer] = (by[B.layer] || 0) + B.tiles.length;
-    for (const u of chk.missFiles) { const L = u.includes('/data/osm/') ? 'lifts & runs' : u.includes('/data/trailmaps/') ? 'trail map pages' : 'overview'; by[L] = (by[L] || 0) + 1; }
-    // Open every stored bundle and read a few tiles back from each (not just listed).
-    let broken = 0; const stored = areaBlocks(a).blocks.filter(B => bundleKeys.has(B.id));
+    // Every stored block: are all its tiles there, and do three of them read back? A block that fails is marked not
+    // stored (its tiles are kept), so Download / resume fills it in.
+    let broken = 0; const stored = areaBlocks(a).blocks.filter(B => doneKeys.has(B.id));
     for (const [k, B] of stored.entries()) {
       if (!(k & 15)) out.innerHTML = `<p class="small">Reading stored tiles back: ${a.name}, ${Math.round(100 * k / stored.length)}%</p>`;
       try {
-        const r = await tdb.get(B.id); let end = 0, bad = !r || !r.blob;
-        for (const [slot] of B.tiles) { const len = r.idx[slot * 2 + 1]; if (len < 0) bad = true; else end = Math.max(end, r.idx[slot * 2] + len); }
-        if (!bad && r.blob.size !== end) bad = true;
-        for (const j of [0, B.tiles.length >> 1, B.tiles.length - 1]) { if (bad) break; const slot = B.tiles[j][0], off = r.idx[slot * 2], len = r.idx[slot * 2 + 1];
-          if (len > 0 && (await r.blob.slice(off, off + len).arrayBuffer()).byteLength !== len) bad = true; }
-        if (bad) throw new Error('bad');
-      } catch (e) { broken++; await tdb.del(B.id).catch(() => {}); bundleKeys.delete(B.id); _recs.delete(B.id); tellSW(); }   // removed, so Download / resume fetches it again
+        const keys = B.tiles.map(t => t[2]);
+        if ((await tdb.hasTiles(keys)).some(h => !h)) throw new Error('tile missing');
+        const pick = [...new Set([0, keys.length >> 1, keys.length - 1])].map(j => keys[j]);
+        if ((await tdb.getTiles(pick)).some(v => !(v instanceof ArrayBuffer))) throw new Error('unreadable');
+      } catch (e) { broken++; await tdb.delDone(B.id).catch(() => {}); doneKeys.delete(B.id); }
     }
+    // Old-format bundles (build 20261217022529) still on the phone: do they read back here?
+    const v1 = [...v1Keys].filter(id => id.startsWith(a.id + '|')); let v1bad = 0;
+    for (const id of v1) {
+      try { const r = await tdb.v1Get(id); const ends = []; for (let i = 0; i < r.idx.length; i += 2) if (r.idx[i + 1] > 0) ends.push([r.idx[i], r.idx[i + 1]]);
+        for (const [off, len] of [ends[0], ends[ends.length >> 1], ends[ends.length - 1]].filter(Boolean)) if ((await r.blob.slice(off, off + len).arrayBuffer()).byteLength !== len) throw new Error('short'); }
+      catch (e) { v1bad++; }
+    }
+    if (broken) { const c2 = await checkArea(a); chk.missing = c2.missing; chk.missBlocks = c2.missBlocks; }
+    const by = {};
+    for (const B of chk.missBlocks) by[B.layer] = (by[B.layer] || 0) + B.tiles.length;
+    for (const u of chk.missFiles) { const L = u.includes('/data/osm/') ? 'lifts & runs' : u.includes('/data/trailmaps/') ? 'trail map pages' : 'overview'; by[L] = (by[L] || 0) + 1; }
     const total = chk.total;
     let osm = 'missing';
     const of = (a.files || []).find(f => f.startsWith('data/osm/'));
     if (of) { try { const r = await files.match(BASE + of); if (r) { const fs = (await r.json()).features; const n = k => fs.filter(f => f.properties.kind === k).length; osm = `${n('lift')} lifts, ${n('run')} runs, ${n('ski_area')} outline${n('ski_area') === 1 ? '' : 's'}`; } } catch (e) { osm = 'unreadable'; } }
+    const missing = chk.missing;
     const ok = !missing && !broken && osm !== 'missing' && osm !== 'unreadable';
-    if (!ok && !broken && rec.legacy) { rows.push(`<li class="warn"><b>${a.name}</b>: stored the old way, so not checked here. It still works offline; on wifi tap Download / resume once to repack it, then Self-check again.</li>`); continue; }
+    if (!ok && !broken && isLegacy(a, rec)) { rows.push(`<li class="${v1bad ? 'bad' : 'warn'}"><b>${a.name}</b>: stored the old way${v1bad ? `, and ${v1bad} of its ${v1.length} old-format blocks don't read back on this phone (those tiles show blurry or without contours)` : ''}. On wifi tap Download / resume once to repack it${v1bad ? ' (it downloads what won\'t read back)' : ''}, then Self-check again.</li>`); continue; }
     const miss = Object.entries(by).map(([k, v]) => `${v.toLocaleString()} ${k}`).join(', ');
-    rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + total.toLocaleString() + ' tiles and files stored ✓' : `MISSING ${missing.toLocaleString()} of ${total.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored bundle(s) unreadable` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
+    rows.push(`<li class="${ok ? 'ok' : 'bad'}"><b>${a.name}</b>: ${ok ? 'all ' + total.toLocaleString() + ' tiles and files stored ✓' : `MISSING ${missing.toLocaleString()} of ${total.toLocaleString()}${miss ? ` (${miss})` : ''}${broken ? `; ${broken} stored block(s) incomplete or unreadable, now marked missing` : ''}: tap Download / resume`}<br><span class="small">Lifts &amp; runs: ${osm}</span></li>`);
   }
   if (!any) rows.push('<li class="bad">No areas downloaded yet.</li>');
   // Official trail maps: built-in pages are checked with each area above; here, maps added on this phone and coverage.
